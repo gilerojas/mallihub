@@ -74,3 +74,19 @@ export function isMatchupWeekOngoing(
   const today = calendarDateInTimeZone(now, timeZone)
   return today >= b.start && today <= b.end
 }
+
+export type MatchupWeekPhase = 'past' | 'ongoing' | 'future'
+
+export function getMatchupWeekPhase(
+  week: number,
+  now: Date = new Date(),
+  timeZone: string = DEFAULT_MATCHUP_TZ,
+): MatchupWeekPhase {
+  const b = MATCHUP_ISO_BOUNDS[week]
+  if (!b) return 'future'
+
+  const today = calendarDateInTimeZone(now, timeZone)
+  if (today < b.start) return 'future'
+  if (today > b.end) return 'past'
+  return 'ongoing'
+}

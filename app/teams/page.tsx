@@ -1,16 +1,22 @@
-import { getWebData } from '@/lib/data'
+import { getTeams } from '@/lib/server/league'
 import Link from 'next/link'
 
 export default async function TeamsPage() {
-  const data = await getWebData()
-  const { teams } = data
+  const teams = await getTeams()
+  const entries = Object.entries(teams)
 
   return (
     <div>
       <h1>League Teams</h1>
+
+      {entries.length === 0 && (
+        <p style={{ color: 'var(--color-slate)', lineHeight: 1.5 }}>
+          No team data yet. Load a <code style={{ fontSize: '0.85em' }}>web_snapshots</code> payload from Supabase to populate this page.
+        </p>
+      )}
       
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1.5rem' }}>
-        {Object.entries(teams).map(([abbrev, team]) => (
+        {entries.map(([abbrev, team]) => (
           <Link key={abbrev} href={`/teams/${abbrev}`}>
             <div className="card" style={{ cursor: 'pointer', transition: 'transform 0.2s' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>

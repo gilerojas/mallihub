@@ -1,11 +1,49 @@
 import React from 'react'
-import { getWebData } from '@/lib/data'
+
+import { getLeagueMeta, getStandings } from '@/lib/server/league'
+import { getLatestSnapshotDiagnostics } from '@/lib/server/web-data'
 
 export default async function DashboardPage() {
-  const data = await getWebData()
-  const { standings, meta } = data
+  const [standings, meta] = await Promise.all([getStandings(), getLeagueMeta()])
   
   const PLAYOFF_SPOTS = 7
+
+  if (!meta) {
+    const diagnostics = await getLatestSnapshotDiagnostics()
+
+    return (
+      <div className="card" style={{ maxWidth: '560px' }}>
+        <h1 style={{ marginTop: 0 }}>Standings</h1>
+        <p style={{ color: 'var(--color-slate)', lineHeight: 1.5 }}>
+          No league snapshot is loaded yet. MalliHub reads the latest row from{' '}
+          <code style={{ fontSize: '0.85em' }}>public.web_snapshots</code> in Supabase.
+        </p>
+        <p style={{ color: 'var(--color-slate)', lineHeight: 1.5 }}>
+          Run the FantasyXII sync that uploads <code style={{ fontSize: '0.85em' }}>web_data</code>{' '}
+          (or insert a row with a non-null <code style={{ fontSize: '0.85em' }}>payload</code>), then refresh.
+        </p>
+        <div
+          style={{
+            marginTop: '1rem',
+            padding: '0.9rem 1rem',
+            borderRadius: '10px',
+            background: 'rgba(44, 62, 80, 0.05)',
+            fontSize: '0.9rem',
+            color: 'var(--color-slate)',
+          }}
+        >
+          <strong style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--color-dark-teal)' }}>
+            Runtime diagnostics
+          </strong>
+          <div>Project: {diagnostics.projectRef ?? 'unknown'}</div>
+          <div>Credential: {diagnostics.keySource}</div>
+          <div>Latest visible week: {diagnostics.latestVisibleWeek ?? 'none'}</div>
+          <div>Payload visible: {diagnostics.hasPayload ? 'yes' : 'no'}</div>
+          <div>Issue: {diagnostics.error ?? diagnostics.issue}</div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div>

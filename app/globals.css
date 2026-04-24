@@ -151,6 +151,12 @@ button {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+a.nav-brand:hover {
+  opacity: 0.9;
 }
 
 .nav-brand span {
@@ -163,6 +169,8 @@ button {
   padding: 0 1.5rem;
   overflow-x: auto;
   scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  mask-image: linear-gradient(to right, transparent, black 0.75rem, black calc(100% - 0.75rem), transparent);
 }
 
 .tab-container::-webkit-scrollbar {
@@ -177,6 +185,7 @@ button {
   position: relative;
   white-space: nowrap;
   transition: color 0.2s;
+  scroll-snap-align: start;
 }
 
 .nav-tab:hover, .nav-tab.active {
@@ -202,6 +211,110 @@ button {
 
 .logout-btn:hover {
   color: var(--color-soft-red);
+}
+
+.nav-freshness {
+  text-align: right;
+  max-width: 22rem;
+  line-height: 1.35;
+}
+
+.nav-freshness-title {
+  font-weight: 700;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-dark-teal);
+  margin-bottom: 0.15rem;
+}
+
+.nav-freshness-schedule {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-slate);
+}
+
+.nav-freshness-data {
+  font-size: 0.72rem;
+  color: var(--color-slate);
+  opacity: 0.88;
+  margin-top: 0.2rem;
+}
+
+.nav-freshness-export {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-dark-teal);
+  margin-top: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.error-msg {
+  color: var(--color-soft-red);
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-top: 0.25rem;
+}
+
+.not-found-page,
+.error-page {
+  text-align: center;
+  padding: 3rem 1.5rem;
+  max-width: 28rem;
+  margin: 0 auto;
+}
+
+.not-found-page h1,
+.error-page h1 {
+  font-size: 3rem;
+  margin-bottom: 0.5rem;
+}
+
+.not-found-subtitle,
+.error-page-message {
+  color: var(--color-slate);
+  margin-bottom: 1.5rem;
+  line-height: 1.5;
+}
+
+.not-found-link {
+  display: inline-block;
+  background-color: var(--color-burnt-orange);
+  color: white;
+  padding: 0.85rem 1.5rem;
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.not-found-link:hover {
+  opacity: 0.95;
+}
+
+.error-page-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.error-page-secondary-link {
+  font-weight: 600;
+  color: var(--color-burnt-orange);
+  text-decoration: underline;
+}
+
+.loading-state-page {
+  min-height: 40vh;
+  padding: 3rem 1rem;
+}
+
+.matchups-source-note {
+  margin: 0.35rem 0 1.25rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--color-slate);
+  opacity: 0.92;
+  max-width: 42rem;
 }
 
 .main-content {
@@ -255,6 +368,31 @@ h2 {
   border-bottom: 1px solid var(--color-warm-cream);
   font-family: var(--font-mono);
   font-size: 0.95rem;
+}
+
+@media (max-width: 520px) {
+  .nav-top {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: flex-start;
+  }
+
+  .nav-freshness {
+    max-width: 100%;
+    text-align: left;
+    order: 3;
+    width: 100%;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 0.65rem 0.5rem;
+    font-size: 0.85rem;
+  }
+
+  h1 {
+    font-size: 1.55rem;
+  }
 }
 
 .data-table td.team-name {

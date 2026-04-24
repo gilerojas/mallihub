@@ -1,4 +1,9 @@
+import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
+
 export default function Home() {
-  // Middleware handles redirection to /dashboard or /login
-  return null
+  if (cookies().has('mallihub_auth')) {
+    redirect('/dashboard')
+  }
+  redirect('/login')
 }

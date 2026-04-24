@@ -1,20 +1,19 @@
-import { getWebData } from '@/lib/data'
-import { isMatchupWeekOngoing } from '@/lib/matchupDates'
+import { notFound } from 'next/navigation'
+
+import { getTeam, getTeamMatchups } from '@/lib/server/league'
+import { getMatchupWeekPhase, isMatchupWeekOngoing } from '@/lib/matchupDates'
 import { scoreFromWinnerPerspective } from '@/lib/matchupScore'
 
 export default async function TeamProfilePage({ params }: { params: { abbrev: string } }) {
-  const data = await getWebData()
-  const { teams, matchups } = data
-  
   const abbrev = params.abbrev
-  const teamInfo = teams[abbrev]
-  
-  if (!teamInfo) {
-    return <div><h1>Team Not Found</h1></div>
-  }
+  const [teamInfo, teamMatchups] = await Promise.all([
+    getTeam(abbrev),
+    getTeamMatchups(abbrev),
+  ])
 
-  // Filter matchups involving this team
-  const teamMatchups = matchups.filter(m => m.home_team === abbrev || m.away_team === abbrev)
+  if (!teamInfo) {
+    notFound()
+  }
 
   return (
     <div>
@@ -51,17 +50,30 @@ export default async function TeamProfilePage({ params }: { params: { abbrev: st
             {teamMatchups.map((m, idx) => {
               const isHome = m.home_team === abbrev
               const opponent = isHome ? m.away_team : m.home_team
-              
+              const isTBD = m.result === 'TBD' || m.score === 'TBD' || m.score === '0-0-0'
+              const phase = getMatchupWeekPhase(m.week)
               const definitive =
                 m.result === 'Tie'
                   ? 'TIE'
                   : (m.result === 'Home' && isHome) || (m.result === 'Away' && !isHome)
                     ? 'WIN'
                     : 'LOSS'
-              const resultLabel = isMatchupWeekOngoing(m.week) ? 'ONGOING' : definitive
+              const resultLabel = isTBD
+                ? phase === 'future'
+                  ? 'UPCOMING'
+                  : phase === 'ongoing'
+                    ? 'ONGOING'
+                    : 'NO FINAL'
+                : isMatchupWeekOngoing(m.week)
+                  ? 'ONGOING'
+                  : definitive
               const resColor =
                 resultLabel === 'ONGOING'
                   ? 'var(--color-burnt-orange)'
+                  : resultLabel === 'UPCOMING'
+                    ? 'var(--color-slate)'
+                    : resultLabel === 'NO FINAL'
+                      ? 'var(--color-slate)'
                   : resultLabel === 'WIN'
                     ? 'var(--color-green)'
                     : resultLabel === 'LOSS'

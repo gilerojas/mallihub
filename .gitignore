@@ -37,3 +37,11 @@ yarn-error.log*
 # iCloud sync conflict duplicates
 * 2.*
 * 2/
+
+# Local data dumps / dev artifacts (never commit raw warehouse exports)
+batting*.json
+rosters*.json
+web_data.json
+
+# Python package copy (used locally for scripts; not part of Next.js app)
+fantasyXII/
