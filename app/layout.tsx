@@ -1,5 +1,5 @@
 import './globals.css'
-import type { Metadata, Viewport } from 'next'
+import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
 
 import Navbar from '@/components/Navbar'

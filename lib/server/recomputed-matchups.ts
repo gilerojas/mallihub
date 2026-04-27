@@ -10,7 +10,6 @@ import {
   type MatchupCategoryKey,
   type PitchingStatRow,
   type RosterStatRow,
-  type TeamInfo,
   type WeeklyTeamAggregate,
   WAREHOUSE_CACHE_TAG,
 } from '@/lib/server/contracts'
@@ -48,9 +47,7 @@ type TeamAccumulator = {
   }
 }
 
-function normalizeKey(value: string | null | undefined): string {
-  return (value ?? '').trim().toUpperCase()
-}
+
 
 function ipToOuts(ip: number): number {
   const full = Math.floor(ip)
@@ -86,7 +83,7 @@ function resolveFantasyTeam(
 }
 
 async function fetchWindowRows<T>(
-  table: 'batting_stats' | 'pitching_stats',
+  table: 'batting_stats' | 'pitching_stats' | 'rosters',
   columns: string,
   start: string,
   end: string,
@@ -156,12 +153,11 @@ function finalizeAccumulator(acc: TeamAccumulator): WeeklyTeamAggregate {
 function aggregateWeeklyTeamStats(
   battingRows: BattingStatRow[],
   pitchingRows: PitchingStatRow[],
-  teams: Record<string, TeamInfo>,
 ): Map<string, { aggregate: WeeklyTeamAggregate; rowCount: number }> {
   const accs = new Map<string, TeamAccumulator>()
 
   for (const row of battingRows) {
-    const team = resolveFantasyTeam(row as any)
+    const team = resolveFantasyTeam(row)
     if (!team) continue
     const acc = accs.get(team) ?? makeAccumulator(team)
     acc.rowCount += 1
@@ -177,7 +173,7 @@ function aggregateWeeklyTeamStats(
   }
 
   for (const row of pitchingRows) {
-    const team = resolveFantasyTeam(row as any)
+    const team = resolveFantasyTeam(row)
     if (!team) continue
     const acc = accs.get(team) ?? makeAccumulator(team)
     acc.rowCount += 1
@@ -337,7 +333,6 @@ const getRecomputedWeekMatchupsCached = unstable_cache(
     const aggregates = aggregateWeeklyTeamStats(
       activeBattingRows,
       activePitchingRows,
-      snapshot.payload.teams,
     )
 
     return scheduled.map((matchup) => {
