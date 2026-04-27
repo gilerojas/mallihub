@@ -22,7 +22,7 @@ export default async function TeamProfilePage({
       {/* Team Header */}
       <div className="card bg-card-bg-alt border border-border-warm flex flex-col md:flex-row items-center md:items-start gap-6 p-8">
         <div className="bg-accent-green/10 w-24 h-24 rounded-2xl flex items-center justify-center text-3xl font-black text-accent-green shadow-sm">
-          {teamIdStr}
+          {team.abbrev || teamIdStr}
         </div>
         <div className="flex-1 text-center md:text-left">
           <h1 className="text-4xl font-black text-text-primary mb-2 line-clamp-1">{team.name}</h1>
@@ -88,7 +88,7 @@ export default async function TeamProfilePage({
                       <td className="font-bold text-text-primary">
                          {opp ? (
                             <span className="flex items-center gap-1.5">
-                              {opp.name} <span className="text-[10px] bg-page-bg text-text-secondary px-1.5 py-0.5 rounded">{oppId}</span>
+                              {opp.name} <span className="text-[10px] bg-page-bg text-text-secondary px-1.5 py-0.5 rounded">{opp.abbrev || oppId}</span>
                             </span>
                          ) : (
                            oppId

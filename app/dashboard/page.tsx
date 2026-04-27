@@ -2,10 +2,12 @@ import React from 'react'
 import Link from 'next/link'
 
 import { getLeagueMeta, getStandings, getTeams } from '@/lib/server/league'
+import { getTopPerformers } from '@/lib/server/leaderboards'
 import { getLatestSnapshotDiagnostics } from '@/lib/server/web-data'
 
 export default async function DashboardPage() {
   const [standings, meta, teams] = await Promise.all([getStandings(), getLeagueMeta(), getTeams()])
+  const topPerformers = meta ? await getTopPerformers(meta.week) : null
   
   const PLAYOFF_SPOTS = 7
 
@@ -35,17 +37,17 @@ export default async function DashboardPage() {
     )
   }
 
-  // Calculate Highlights
-  const bestRecordTeam = standings[0]
   const hotStreakTeam = standings.reduce((prev, current) => {
     const prevW = prev.streak.startsWith('W') ? parseInt(prev.streak.slice(1)) || 0 : 0
     const currW = current.streak.startsWith('W') ? parseInt(current.streak.slice(1)) || 0 : 0
     return (currW > prevW) ? current : prev
   }, standings[0])
   
-  const mostWinsTeam = standings.reduce((prev, current) => {
-    return (current.wins > prev.wins) ? current : prev
-  }, standings[0])
+  const hasHotStreak = hotStreakTeam && hotStreakTeam.streak.startsWith('W') && parseInt(hotStreakTeam.streak.slice(1)) > 0
+  
+  // Get top players if available
+  const topBatter = topPerformers?.batters?.ops?.[0]
+  const topPitcher = topPerformers?.pitchers?.k?.[0]
 
   return (
     <div className="space-y-8">
@@ -62,21 +64,19 @@ export default async function DashboardPage() {
       <section>
         <h2 className="text-label-caps uppercase tracking-widest text-text-secondary mb-3 px-1">League Highlights</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Best Record */}
+          {/* Top Batter */}
           <div className="card-highlight group">
             <div className="absolute -right-4 -top-4 opacity-[0.03] group-hover:opacity-[0.06] transition-opacity">
-              <span className="material-symbols-outlined text-[100px]">workspace_premium</span>
+              <span className="material-symbols-outlined text-[100px]">sports_baseball</span>
             </div>
             <div className="relative z-10 flex flex-col h-full justify-between gap-4">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-accent-green mb-1">BEST RECORD</p>
-                <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-1">{teams[bestRecordTeam.team]?.name || bestRecordTeam.team}</h3>
+                <p className="text-[10px] font-black uppercase tracking-widest text-text-secondary mb-1">TOP BATTER (OPS)</p>
+                <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-1">{topBatter?.name || 'N/A'}</h3>
               </div>
               <div className="flex items-baseline justify-between mt-auto">
-                <span className="text-4xl font-black text-text-primary tracking-tight">{bestRecordTeam.wins}-{bestRecordTeam.losses}</span>
-                <span className="text-xs font-bold font-mono text-text-secondary bg-page-bg px-2 py-1 rounded-md">
-                  .{Math.round(bestRecordTeam.wins / (bestRecordTeam.wins + bestRecordTeam.losses) * 1000)} PCT
-                </span>
+                <span className="text-4xl font-black text-text-primary tracking-tight">{topBatter?.value.toFixed(3) || '0.000'}</span>
+                <span className="text-xs font-bold text-text-secondary">{topBatter?.team || ''}</span>
               </div>
             </div>
           </div>
@@ -88,28 +88,28 @@ export default async function DashboardPage() {
             </div>
             <div className="relative z-10 flex flex-col h-full justify-between gap-4">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-accent-orange mb-1">HOT STREAK</p>
-                <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-1">{teams[hotStreakTeam.team]?.name || hotStreakTeam.team}</h3>
+                <p className="text-[10px] font-black uppercase tracking-widest text-accent-orange mb-1">HOTTEST TEAM</p>
+                <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-1">{hasHotStreak ? (teams[hotStreakTeam.team]?.name || hotStreakTeam.team) : 'None'}</h3>
               </div>
               <div className="flex items-baseline justify-between mt-auto">
-                <span className="text-4xl font-black text-text-primary tracking-tight">{hotStreakTeam.streak}</span>
+                <span className="text-4xl font-black text-text-primary tracking-tight">{hasHotStreak ? hotStreakTeam.streak : '-'}</span>
               </div>
             </div>
           </div>
 
-          {/* Most Wins */}
+          {/* Top Pitcher */}
           <div className="card-highlight group">
             <div className="absolute -right-4 -top-4 opacity-[0.03] group-hover:opacity-[0.06] transition-opacity">
-              <span className="material-symbols-outlined text-[100px] text-text-secondary">emoji_events</span>
+              <span className="material-symbols-outlined text-[100px] text-text-secondary">sports_baseball</span>
             </div>
             <div className="relative z-10 flex flex-col h-full justify-between gap-4">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-text-secondary mb-1">MOST WINS</p>
-                <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-1">{teams[mostWinsTeam.team]?.name || mostWinsTeam.team}</h3>
+                <p className="text-[10px] font-black uppercase tracking-widest text-text-secondary mb-1">TOP PITCHER (K)</p>
+                <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-1">{topPitcher?.name || 'N/A'}</h3>
               </div>
               <div className="flex items-baseline justify-between mt-auto">
-                <span className="text-4xl font-black text-text-primary tracking-tight">{mostWinsTeam.wins}</span>
-                <span className="text-xs font-bold text-text-secondary">WINS</span>
+                <span className="text-4xl font-black text-text-primary tracking-tight">{topPitcher?.value || '0'}</span>
+                <span className="text-xs font-bold text-text-secondary">{topPitcher?.team || ''}</span>
               </div>
             </div>
           </div>
@@ -160,7 +160,7 @@ export default async function DashboardPage() {
                               {teams[s.team]?.name || s.team}
                             </span>
                             <span className="text-[10px] font-bold bg-page-bg text-text-secondary px-1.5 py-0.5 rounded sm:ml-1 w-fit">
-                              {s.team}
+                              {teams[s.team]?.abbrev || s.team}
                             </span>
                           </Link>
                         </td>

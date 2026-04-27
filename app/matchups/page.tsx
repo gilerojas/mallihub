@@ -145,7 +145,7 @@ export default async function MatchupsPage({
                     <tr className="hover:bg-page-bg transition-colors">
                       <td className="sticky left-0 z-10 bg-card-bg-alt border-r border-border-warm/50">
                         <div className="font-bold text-text-primary line-clamp-1">{awayName}</div>
-                        <div className="text-[10px] font-bold text-text-secondary mt-0.5">{m.away_team}</div>
+                        <div className="text-[10px] font-bold text-text-secondary mt-0.5">{awayTeam?.abbrev || m.away_team}</div>
                       </td>
                       {cats.map(c => {
                         const hv = m.categories[c].home
@@ -174,7 +174,7 @@ export default async function MatchupsPage({
                     <tr className="hover:bg-page-bg transition-colors">
                       <td className="sticky left-0 z-10 bg-card-bg-alt border-r border-border-warm/50">
                         <div className="font-bold text-text-primary line-clamp-1">{homeName}</div>
-                        <div className="text-[10px] font-bold text-text-secondary mt-0.5">{m.home_team}</div>
+                        <div className="text-[10px] font-bold text-text-secondary mt-0.5">{homeTeam?.abbrev || m.home_team}</div>
                       </td>
                       {cats.map(c => {
                         const hv = m.categories[c].home

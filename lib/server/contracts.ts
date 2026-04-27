@@ -61,6 +61,7 @@ export type TeamInfo = {
   name: string
   owner: string
   record: string
+  abbrev?: string
 }
 
 export type TopPlayer = {

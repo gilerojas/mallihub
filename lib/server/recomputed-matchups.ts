@@ -70,9 +70,13 @@ function makeAccumulator(team: string): TeamAccumulator {
 
 function buildTeamNameMap(teams: Record<string, TeamInfo>): Map<string, string> {
   const out = new Map<string, string>()
-  for (const [abbrev, team] of Object.entries(teams)) {
-    out.set(normalizeKey(abbrev), abbrev)
-    out.set(normalizeKey(team.name), abbrev)
+  for (const [id, team] of Object.entries(teams)) {
+    out.set(normalizeKey(id), id)
+    out.set(normalizeKey(team.name), id)
+    out.set(normalizeKey(team.name).replace(/\s+/g, ''), id)
+    if (team.abbrev) {
+      out.set(normalizeKey(team.abbrev), id)
+    }
   }
   return out
 }
@@ -88,7 +92,7 @@ function resolveFantasyTeam(
 
   const name = normalizeKey(row.team_name)
   if (!name) return null
-  return teamNameMap.get(name) ?? row.team_name?.trim() ?? null
+  return teamNameMap.get(name) ?? teamNameMap.get(name.replace(/\s+/g, '')) ?? row.team_name?.trim() ?? null
 }
 
 async function fetchWindowRows<T>(
