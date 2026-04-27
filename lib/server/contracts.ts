@@ -124,6 +124,7 @@ export type BattingStatRow = {
   player_name: string
   team_id: string | null
   team_name: string | null
+  team_abbrev: string | null
   ab: number | null
   bb: number | null
   h: number | null
@@ -140,6 +141,7 @@ export type PitchingStatRow = {
   player_name: string
   team_id: string | null
   team_name: string | null
+  team_abbrev: string | null
   ip: number | null
   k: number | null
   qs: number | null

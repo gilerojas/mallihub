@@ -4,8 +4,9 @@ const nextConfig = {
     // Avoid webpack vendor-chunk issues with the Supabase client on the server
     serverComponentsExternalPackages: ['@supabase/supabase-js'],
   },
-};
-
+  async headers() {
+    const csp = "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https: wss:;"
+    
     return [
       {
         source: '/:path*',
