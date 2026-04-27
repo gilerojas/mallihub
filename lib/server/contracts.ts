@@ -122,6 +122,7 @@ export type BattingStatRow = {
   date: string
   espn_id: string | number
   player_name: string
+  team_id: string | number | null
   team_abbrev: string | null
   team_name: string | null
   ab: number | null
@@ -138,6 +139,7 @@ export type PitchingStatRow = {
   date: string
   espn_id: string | number
   player_name: string
+  team_id: string | number | null
   team_abbrev: string | null
   team_name: string | null
   /** Decimal thirds from sync, or baseball string from CSV (e.g. ``6.1``). */

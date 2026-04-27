@@ -18,8 +18,8 @@ import {
 import { getServerSupabase } from '@/lib/server/supabase'
 import { getLatestWebSnapshot } from '@/lib/server/web-data'
 
-const BATTING_COLUMNS = 'date,espn_id,team_abbrev,team_name,h,r,hr,tb,rbi,sb,ab,bb'
-const PITCHING_COLUMNS = 'date,espn_id,team_abbrev,team_name,ip,k,qs,w,svhd,er,bb,h'
+const BATTING_COLUMNS = 'date,espn_id,team_id,team_abbrev,team_name,h,r,hr,tb,rbi,sb,ab,bb'
+const PITCHING_COLUMNS = 'date,espn_id,team_id,team_abbrev,team_name,ip,k,qs,w,svhd,er,bb,h'
 const ROSTER_COLUMNS = 'date,espn_id,lineup_slot'
 const PAGE_SIZE = 1000
 const LOWER_IS_BETTER = new Set<MatchupCategoryKey>(['ERA', 'WHIP'])
@@ -82,17 +82,24 @@ function buildTeamNameMap(teams: Record<string, TeamInfo>): Map<string, string> 
 }
 
 function resolveFantasyTeam(
-  row: { team_abbrev: string | null; team_name: string | null },
+  row: { team_id?: string | number | null; team_abbrev: string | null; team_name: string | null },
   teamNameMap: Map<string, string>,
 ): string | null {
+  // team_id is the most reliable key — it never changes even when teams are renamed
+  if (row.team_id != null) {
+    const idStr = String(row.team_id).trim()
+    if (teamNameMap.has(idStr)) return teamNameMap.get(idStr)!
+  }
+
   const abbrev = normalizeKey(row.team_abbrev)
   if (abbrev) {
-    return teamNameMap.get(abbrev) ?? row.team_abbrev?.trim() ?? null
+    const byAbbrev = teamNameMap.get(abbrev)
+    if (byAbbrev) return byAbbrev
   }
 
   const name = normalizeKey(row.team_name)
   if (!name) return null
-  return teamNameMap.get(name) ?? teamNameMap.get(name.replace(/\s+/g, '')) ?? row.team_name?.trim() ?? null
+  return teamNameMap.get(name) ?? teamNameMap.get(name.replace(/\s+/g, '')) ?? null
 }
 
 async function fetchWindowRows<T>(
