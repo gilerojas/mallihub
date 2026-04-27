@@ -34,7 +34,7 @@ export default async function PlayersPage({
 
       {meta && !topPerformers && (
         <div className="text-center py-12 bg-card-bg-alt rounded-xl border border-border-warm shadow-sm">
-          <p className="text-text-secondary font-bold">Week {selectedWeek} hasn't started yet.</p>
+          <p className="text-text-secondary font-bold">Week {selectedWeek} hasn&apos;t started yet.</p>
           <p className="text-text-secondary/70 text-sm mt-1">Leaderboards will populate after games are played.</p>
         </div>
       )}
@@ -51,7 +51,7 @@ export default async function PlayersPage({
             <div className="space-y-6">
               {MATCHUP_CATEGORY_ORDER.map((catKey) => {
                 const lowerKey = catKey.toLowerCase()
-                // @ts-ignore - dynamic key access
+                // @ts-expect-error - dynamic key access
                 const list = topPerformers.batters[lowerKey]
                 if (!list || list.length === 0) return null
                 
@@ -61,7 +61,7 @@ export default async function PlayersPage({
                       <h3 className="text-xs font-black text-text-primary">{catKey}</h3>
                     </div>
                     <div className="bg-card-bg-alt">
-                      {list.map((p: any, idx: number) => {
+                      {list.map((p: { name: string, team: string, value: number }, idx: number) => {
                         let rankClass = "rank-pill-default"
                         if (idx === 0) rankClass = "rank-pill-first"
                         else if (idx < 3) rankClass = "rank-pill-playoff"
@@ -95,7 +95,7 @@ export default async function PlayersPage({
                 let lowerKey = catKey.toLowerCase()
                 if (lowerKey === 'k/9') lowerKey = 'k9'
                 
-                // @ts-ignore - dynamic key access
+                // @ts-expect-error - dynamic key access
                 const list = topPerformers.pitchers[lowerKey]
                 if (!list || list.length === 0) return null
                 
@@ -105,7 +105,7 @@ export default async function PlayersPage({
                       <h3 className="text-xs font-black text-text-primary">{catKey}</h3>
                     </div>
                     <div className="bg-card-bg-alt">
-                      {list.map((p: any, idx: number) => {
+                      {list.map((p: { name: string, team: string, value: number }, idx: number) => {
                         let rankClass = "rank-pill-default"
                         if (idx === 0) rankClass = "rank-pill-first"
                         else if (idx < 3) rankClass = "rank-pill-playoff"

@@ -36,14 +36,14 @@ export default async function DashboardPage() {
   }
 
   // Calculate Highlights
-  let bestRecordTeam = standings[0]
-  let hotStreakTeam = standings.reduce((prev, current) => {
+  const bestRecordTeam = standings[0]
+  const hotStreakTeam = standings.reduce((prev, current) => {
     const prevW = prev.streak.startsWith('W') ? parseInt(prev.streak.slice(1)) || 0 : 0
     const currW = current.streak.startsWith('W') ? parseInt(current.streak.slice(1)) || 0 : 0
     return (currW > prevW) ? current : prev
   }, standings[0])
   
-  let mostWinsTeam = standings.reduce((prev, current) => {
+  const mostWinsTeam = standings.reduce((prev, current) => {
     return (current.wins > prev.wins) ? current : prev
   }, standings[0])
 

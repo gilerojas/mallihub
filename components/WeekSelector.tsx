@@ -1,8 +1,6 @@
 'use client'
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { MATCHUP_DATES } from '@/lib/matchupDates'
-
 export default function WeekSelector({ currentWeek, availableWeeks }: { currentWeek: number, availableWeeks: number[] }) {
   const router = useRouter()
   const pathname = usePathname()
