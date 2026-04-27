@@ -169,6 +169,8 @@ a.nav-brand:hover {
   padding: 0 1.5rem;
   overflow-x: auto;
   scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  mask-image: linear-gradient(to right, transparent, black 0.75rem, black calc(100% - 0.75rem), transparent);
 }
 
 .tab-container::-webkit-scrollbar {
@@ -183,6 +185,7 @@ a.nav-brand:hover {
   position: relative;
   white-space: nowrap;
   transition: color 0.2s;
+  scroll-snap-align: start;
 }
 
 .nav-tab:hover, .nav-tab.active {
@@ -298,6 +301,31 @@ h2 {
   border-bottom: 1px solid var(--color-warm-cream);
   font-family: var(--font-mono);
   font-size: 0.95rem;
+}
+
+@media (max-width: 520px) {
+  .nav-top {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: flex-start;
+  }
+
+  .nav-freshness {
+    max-width: 100%;
+    text-align: left;
+    order: 3;
+    width: 100%;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 0.65rem 0.5rem;
+    font-size: 0.85rem;
+  }
+
+  h1 {
+    font-size: 1.55rem;
+  }
 }
 
 .data-table td.team-name {

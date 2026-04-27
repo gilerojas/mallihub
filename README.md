@@ -79,6 +79,10 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 ## Deploy on Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Push this repo to GitHub and [import it in Vercel](https://vercel.com/new). Set **Root Directory** to `MalliHub` if the repo is the parent FantasyXII monorepo; leave it at the default (repo root) when MalliHub is its own git repository.
+2. **Environment variables** (Production + Preview): `PASSWORD` (strong, ≥16 chars), `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
+3. Deploy `main`. Optional: connect a custom domain under **Settings → Domains**.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Daily **Drive → Supabase** sync runs from the **FantasyXII** pipeline repo: workflow `.github/workflows/supabase_sync_daily.yml` (re-extracts the last 3 slate days in `America/Santo_Domingo`, uploads stats to Google Drive, then runs `python -m fantasyxii supabase-sync --all`). Required GitHub Actions secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RCLONE_CONFIG_BASE64`, and ESPN secrets (`ESPN_LEAGUE_ID`, `ESPN_S2`, `ESPN_SWID`, optional `LEAGUE_YEAR`).
+
+See also [Next.js deployment docs](https://nextjs.org/docs/app/building-your-application/deploying).

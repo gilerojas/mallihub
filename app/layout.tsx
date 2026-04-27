@@ -1,5 +1,5 @@
 import './globals.css'
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { cookies } from 'next/headers'
 
 import Navbar from '@/components/Navbar'
@@ -11,6 +11,10 @@ import {
 export const metadata: Metadata = {
   title: 'MalliHub | FantasyXII',
   description: 'FantasyXII League Hub',
+  icons: {
+    icon: '/favicon.ico',
+    apple: '/favicon.ico',
+  },
 }
 
 export default async function RootLayout({
