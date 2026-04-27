@@ -55,8 +55,10 @@ export default async function TeamProfilePage({ params }: { params: { abbrev: st
           </thead>
           <tbody>
             {teamMatchups.map((m, idx) => {
-              const isHome = m.home_team === teamId
-              const opponentId = isHome ? m.away_team : m.home_team
+              const homeId = String(m.home_team)
+              const awayId = String(m.away_team)
+              const isHome = homeId === teamId
+              const opponentId = isHome ? awayId : homeId
               const opponentInfo = teams[opponentId]
               const opponentDisplay = opponentInfo
                 ? `${opponentInfo.name} (${opponentInfo.abbrev})`

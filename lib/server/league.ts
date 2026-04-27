@@ -52,7 +52,13 @@ export async function getTeams(): Promise<Record<string, TeamInfo>> {
   const snap = await getLatestWebSnapshot()
   if (!snap) return {}
   assertPayloadShape(snap.payload)
-  return snap.payload.teams
+  // Normalize keys to strings (JSON may parse numeric team_ids as numbers)
+  const raw = snap.payload.teams
+  const normalized: Record<string, TeamInfo> = {}
+  for (const [k, v] of Object.entries(raw)) {
+    normalized[String(k)] = v
+  }
+  return normalized
 }
 
 export async function getMatchupWeeksSorted(): Promise<number[]> {
@@ -79,7 +85,7 @@ export async function getTeamMatchups(abbrev: string): Promise<Matchup[]> {
   const scheduledWeeks = Array.from(
     new Set(
       snap.payload.matchups
-        .filter((m) => m.home_team === abbrev || m.away_team === abbrev)
+        .filter((m) => String(m.home_team) === abbrev || String(m.away_team) === abbrev)
         .map((m) => m.week),
     ),
   ).sort((a, b) => a - b)
@@ -90,5 +96,5 @@ export async function getTeamMatchups(abbrev: string): Promise<Matchup[]> {
 
   return recomputed
     .flat()
-    .filter((m) => m.home_team === abbrev || m.away_team === abbrev)
+    .filter((m) => String(m.home_team) === abbrev || String(m.away_team) === abbrev)
 }
