@@ -29,7 +29,9 @@ export default function LoginPage() {
     <div className="auth-container">
       <div className="auth-card">
         <h1 className="auth-title">MalliHub</h1>
-        <p className="auth-subtitle">FantasyXII League Hub</p>
+        <p className="auth-subtitle">
+          FantasyXII league hub — enter your password below to open standings, matchups, and rosters.
+        </p>
         
         <form onSubmit={handleSubmit} className="auth-form">
           <input 

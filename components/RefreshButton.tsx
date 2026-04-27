@@ -1,21 +1,36 @@
 'use client'
 
 import { triggerDataRefresh } from '@/app/actions'
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 export default function RefreshButton() {
   const [isRefreshing, setIsRefreshing] = useState(false)
+  const [lastRefreshAt, setLastRefreshAt] = useState<string | null>(null)
+  const router = useRouter()
 
   const handleRefresh = async () => {
     setIsRefreshing(true)
-    await triggerDataRefresh()
-    setIsRefreshing(false)
+    try {
+      const result = await triggerDataRefresh()
+      if (result.refreshedAt) {
+        setLastRefreshAt(new Date(result.refreshedAt).toLocaleTimeString())
+      }
+      router.refresh()
+    } finally {
+      setIsRefreshing(false)
+    }
   }
 
   return (
     <button 
       onClick={handleRefresh}
       disabled={isRefreshing}
+      title={
+        lastRefreshAt
+          ? `Cache cleared; last click ${lastRefreshAt}. Export time only changes after a new upload to Supabase.`
+          : 'Revalidate cached data and reload from Supabase'
+      }
       style={{
         padding: '0.5rem 1rem',
         borderRadius: '8px',
@@ -31,7 +46,7 @@ export default function RefreshButton() {
         marginLeft: 'auto'
       }}
     >
-      {isRefreshing ? 'SYNCING...' : 'REFRESH DATA'}
+      {isRefreshing ? 'SYNCING...' : lastRefreshAt ? `REFRESH (${lastRefreshAt})` : 'REFRESH DATA'}
     </button>
   )
 }

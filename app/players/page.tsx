@@ -1,4 +1,6 @@
-import { getTopPerformers, getWebData } from '@/lib/data'
+import { getTopPerformers } from '@/lib/server/leaderboards'
+import { type TopPlayer } from '@/lib/server/contracts'
+import { getLeagueMeta } from '@/lib/server/league'
 import { MATCHUP_DATES, MATCHUP_ISO_BOUNDS } from '@/lib/matchupDates'
 import WeekSelector from '@/components/WeekSelector'
 
@@ -7,8 +9,8 @@ export default async function PlayersPage({
 }: {
   searchParams: { [key: string]: string | string[] | undefined }
 }) {
-  const webData = await getWebData()
-  const currentLiveWeek = webData?.meta?.week || 1
+  const meta = await getLeagueMeta()
+  const currentLiveWeek = meta?.week || 1
 
   // Allow URL-based week selection, defaulting to the live week
   const selectedWeek = searchParams.week ? parseInt(searchParams.week as string) : currentLiveWeek
@@ -17,7 +19,7 @@ export default async function PlayersPage({
   const topData = await getTopPerformers(selectedWeek)
   const dateStr = MATCHUP_DATES[selectedWeek] ? ` (${MATCHUP_DATES[selectedWeek]})` : ''
 
-  const renderLeaderboard = (title: string, data: any[], formatValue: (v: number) => number | string = (v) => v) => (
+  const renderLeaderboard = (title: string, data: TopPlayer[], formatValue: (v: number) => number | string = (v) => v) => (
     <div style={{ marginBottom: '1.5rem' }}>
       <h3 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: '0.6rem', color: 'var(--color-slate)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{title}</h3>
       {!data || data.length === 0 ? (

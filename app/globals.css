@@ -151,6 +151,12 @@ button {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+a.nav-brand:hover {
+  opacity: 0.9;
 }
 
 .nav-brand span {
@@ -202,6 +208,43 @@ button {
 
 .logout-btn:hover {
   color: var(--color-soft-red);
+}
+
+.nav-freshness {
+  text-align: right;
+  max-width: 22rem;
+  line-height: 1.35;
+}
+
+.nav-freshness-title {
+  font-weight: 700;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-dark-teal);
+  margin-bottom: 0.15rem;
+}
+
+.nav-freshness-schedule {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-slate);
+}
+
+.nav-freshness-data {
+  font-size: 0.72rem;
+  color: var(--color-slate);
+  opacity: 0.88;
+  margin-top: 0.2rem;
+}
+
+.matchups-source-note {
+  margin: 0.35rem 0 1.25rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--color-slate);
+  opacity: 0.92;
+  max-width: 42rem;
 }
 
 .main-content {

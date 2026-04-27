@@ -1,8 +1,17 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+## MalliHub
+
+MalliHub is the FantasyXII league hub built with Next.js and backed at runtime by Supabase.
+
+## Runtime Backend
+
+- The app reads standings, matchups, and team metadata from `public.web_snapshots.payload`
+- Weekly player leaderboards come from Supabase warehouse tables and prefer the `get_weekly_top_performers` RPC
+- The canonical live warehouse contract is documented in `docs/supabase_backend_contract.md`
+- Runtime reads use `SUPABASE_URL` + `SUPABASE_ANON_KEY`
 
 ## Getting Started
 
-First, run the development server:
+Run the development server:
 
 ```bash
 npm run dev
@@ -14,11 +23,50 @@ pnpm dev
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) with your browser to see the app.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Supabase Migrations
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Apply these migrations to the linked Supabase project for the full backend experience:
+
+- `supabase/migrations/20260413110000_web_snapshots_week_unique.sql`
+- `supabase/migrations/20260413140000_backfill_stats_teams_from_rosters.sql`
+- `supabase/migrations/20260413145000_live_warehouse_contract.sql`
+- `supabase/migrations/20260413150000_backend_read_models.sql`
+
+The app will fall back gracefully if the new read RPCs are not deployed yet, but performance and freshness metadata are best once they are applied.
+
+### How to apply them
+
+**Option A — Supabase Dashboard (no CLI)**
+
+1. Open your project in [Supabase](https://supabase.com/dashboard).
+2. Go to **SQL** → **New query**.
+3. Open each file above from this repo in order, copy the full contents, paste into the editor, and click **Run**.
+4. DDL-only files (constraints, functions) often show “Success. No rows returned” — that is normal.
+
+**Option B — Supabase CLI (linked project)**
+
+From the MalliHub repo root, with the CLI logged in and the project linked:
+
+```bash
+supabase db push
+```
+
+That applies any pending files under `supabase/migrations/`. If you use remote-only workflows, ensure `supabase link` points at the same project as production.
+
+**After migrations**
+
+- Run `SELECT public.backfill_stats_teams_from_rosters();` once if you need roster-derived team labels on existing stats rows (optional if data already backfilled).
+- Confirm RPCs exist: `SELECT public.get_warehouse_status();` and test parameters for `get_weekly_top_performers` per the migration file.
+
+## Data Refresh
+
+MalliHub no longer depends on a local Python subprocess at request time.
+
+- FantasyXII remains the ingestion pipeline that syncs Drive-backed source data into Supabase
+- The MalliHub refresh button now invalidates app caches and reloads the latest Supabase-backed state
+- The navbar shows the latest warehouse freshness summary returned by Supabase
 
 ## Learn More
 

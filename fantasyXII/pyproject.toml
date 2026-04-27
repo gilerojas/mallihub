@@ -1,0 +1,16 @@
+[project]
+name = "fantasyxii-pipeline"
+version = "0.1.0"
+description = "FantasyXII data pipeline helpers (Supabase upload)"
+requires-python = ">=3.10"
+dependencies = [
+  "supabase>=2.4.0",
+]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["fantasyxii*"]

@@ -5,16 +5,25 @@ import { usePathname } from 'next/navigation'
 import { logoutAction } from '@/lib/auth'
 import RefreshButton from '@/components/RefreshButton'
 
-export default function Navbar() {
+export type NavbarFreshness = { scheduleLine: string; dataLine: string }
+
+export default function Navbar({ freshness }: { freshness: NavbarFreshness | null }) {
   const pathname = usePathname()
 
   return (
     <nav className="navbar">
       <div className="nav-top">
-        <div className="nav-brand">
+        <Link href="/dashboard" className="nav-brand" aria-label="MalliHub — go to league hub">
           Malli<span>Hub</span>
-        </div>
+        </Link>
         <div style={{ padding: '0 1rem', display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+          {freshness && (
+            <div className="nav-freshness">
+              <div className="nav-freshness-title">League</div>
+              <div className="nav-freshness-schedule">{freshness.scheduleLine}</div>
+              <div className="nav-freshness-data">{freshness.dataLine}</div>
+            </div>
+          )}
           <RefreshButton />
           <form action={logoutAction}>
             <button type="submit" className="logout-btn">
@@ -26,7 +35,7 @@ export default function Navbar() {
 
       <div className="tab-container">
         <Link href="/dashboard" className={`nav-tab ${pathname.startsWith('/dashboard') ? 'active' : ''}`}>
-          Standings
+          Hub
         </Link>
         <Link href="/matchups" className={`nav-tab ${pathname.startsWith('/matchups') ? 'active' : ''}`}>
           Matchups

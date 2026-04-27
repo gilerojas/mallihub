@@ -1,22 +1,35 @@
-import { getWebData } from '@/lib/data'
+import {
+  getLeagueMeta,
+  getMatchupWeeksSorted,
+  getMatchupsForWeek,
+  getTeams,
+} from '@/lib/server/league'
+import { getMatchupWeekPhase } from '@/lib/matchupDates'
 import { scoreFromWinnerPerspective } from '@/lib/matchupScore'
 import WeekSelector from '@/components/WeekSelector'
+
+function formatCategoryValue(category: string, value: number | string): string | number {
+  if (typeof value !== 'number') return value
+  if (Number.isInteger(value)) return value
+  if (category === 'OPS') return value.toFixed(4)
+  return value.toFixed(3)
+}
 
 export default async function MatchupsPage({
   searchParams,
 }: {
   searchParams: { [key: string]: string | string[] | undefined }
 }) {
-  const data = await getWebData()
-  
-  // Default to the current live week from meta, unless URL param overrides
-  const selectedWeek = searchParams.week ? parseInt(searchParams.week as string) : data.meta.week
-  
-  // Extract all unique weeks available in the schedule payload
-  const availableWeeks = Array.from(new Set(data.matchups.map(m => m.week))).sort((a, b) => a - b)
-  
-  // Filter matchups to just the selected week
-  const weekMatchups = data.matchups.filter(m => m.week === selectedWeek)
+   const [meta, teams, availableWeeks] = await Promise.all([
+    getLeagueMeta(),
+    getTeams(),
+    getMatchupWeeksSorted(),
+  ])
+
+  const fromParam = searchParams.week ? parseInt(searchParams.week as string, 10) : NaN
+  const selectedWeek = Number.isFinite(fromParam) ? fromParam : meta?.week ?? 1
+
+  const weekMatchups = await getMatchupsForWeek(selectedWeek)
 
   return (
     <div>
@@ -24,6 +37,21 @@ export default async function MatchupsPage({
         <h1>Head to Head</h1>
         {availableWeeks.length > 0 && <WeekSelector currentWeek={selectedWeek} availableWeeks={availableWeeks} />}
       </div>
+
+      {meta && (
+        <p className="matchups-source-note">
+          Scores and category totals below are recomputed from Supabase warehouse rows for this matchup
+          week. Snapshot data still provides the schedule and team metadata, but the category winners come
+          from `batting_stats` and `pitching_stats`.
+        </p>
+      )}
+
+      {!meta && (
+        <p style={{ marginTop: '1rem', color: 'var(--color-slate)', lineHeight: 1.5 }}>
+          No league snapshot in Supabase yet — matchups will appear after you upload{' '}
+          <code style={{ fontSize: '0.85em' }}>web_snapshots</code> via the sync pipeline.
+        </p>
+      )}
       
       {weekMatchups.length === 0 && (
         <p style={{ color: 'var(--color-slate)' }}>No matchups scheduled or data available for Week {selectedWeek}.</p>
@@ -31,18 +59,24 @@ export default async function MatchupsPage({
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
         {weekMatchups.map((m, idx) => {
-          const homeTeam = data.teams[m.home_team]
-          const awayTeam = data.teams[m.away_team]
+          const homeTeam = teams[m.home_team]
+          const awayTeam = teams[m.away_team]
 
           const homeName = homeTeam?.name || m.home_team
           const awayName = awayTeam?.name || m.away_team
-          const homeRecord = homeTeam?.record || ''
-          const awayRecord = awayTeam?.record || ''
-          
+
           const cats = Object.keys(m.categories || {})
 
           const isTBD = m.score === 'TBD' || m.score === '0-0-0'
+          const matchupPhase = getMatchupWeekPhase(m.week)
           const displayScore = scoreFromWinnerPerspective(m.score, m.result)
+          const statusLabel = isTBD
+            ? matchupPhase === 'future'
+              ? 'Upcoming'
+              : matchupPhase === 'ongoing'
+                ? 'In Progress'
+                : 'Final unavailable'
+            : displayScore
           const matchTokens = !isTBD ? m.score.split('-') : []
           let homeCatsWon = 0
           let awayCatsWon = 0
@@ -81,8 +115,8 @@ export default async function MatchupsPage({
                      <div style={{ fontWeight: 800, fontSize: '1.3rem', color: isHomeWinner ? 'var(--color-forest-green)' : 'var(--color-dark-teal)' }}>{homeName}</div>
                   </div>
                 </div>
-                <div style={{ fontWeight: 800, fontSize: '1.5rem', color: isTBD ? 'var(--color-slate)' : 'var(--color-dark-teal)', marginTop: '0.5rem', letterSpacing: '2px', opacity: isTBD ? 0.4 : 1 }}>
-                  {isTBD ? 'Upcoming' : displayScore}
+                <div style={{ fontWeight: 800, fontSize: '1.5rem', color: isTBD ? 'var(--color-slate)' : 'var(--color-dark-teal)', marginTop: '0.5rem', letterSpacing: '2px', opacity: isTBD ? 0.6 : 1 }}>
+                  {statusLabel}
                 </div>
               </div>
 
@@ -103,7 +137,18 @@ export default async function MatchupsPage({
                   <tbody>
                     {/* Away Row */}
                     <tr>
-                      <td style={{ padding: '0.8rem', fontWeight: 800, color: 'var(--color-slate)', borderBottom: '1px solid var(--color-warm-cream)' }}>{m.away_team}</td>
+                      <td
+                        style={{
+                          padding: '0.8rem',
+                          textAlign: 'left',
+                          color: 'var(--color-slate)',
+                          borderBottom: '1px solid var(--color-warm-cream)',
+                          verticalAlign: 'top',
+                        }}
+                      >
+                        <div style={{ fontWeight: 800, lineHeight: 1.25 }}>{awayName}</div>
+                        <div style={{ fontSize: '0.72rem', opacity: 0.75, fontWeight: 600 }}>{awayTeam?.abbrev || m.away_team}</div>
+                      </td>
                       {cats.map(c => {
                         const hv = m.categories[c].home
                         const av = m.categories[c].away
@@ -112,7 +157,7 @@ export default async function MatchupsPage({
                         const numA = typeof av === 'number' ? av : null
                         const isWinner = !isTBD && numA !== null && numH !== null && 
                           ((numA > numH && !lowerIsBetter) || (numA < numH && lowerIsBetter))
-                        const displayVal = numA !== null && !Number.isInteger(numA) ? numA.toFixed(3) : av
+                        const displayVal = formatCategoryValue(c, av)
                         return (
                           <td key={c} style={{ 
                             padding: '0.8rem', 
@@ -129,7 +174,10 @@ export default async function MatchupsPage({
                     </tr>
                     {/* Home Row */}
                     <tr>
-                      <td style={{ padding: '0.8rem', fontWeight: 800, color: 'var(--color-slate)' }}>{m.home_team}</td>
+                      <td style={{ padding: '0.8rem', textAlign: 'left', color: 'var(--color-slate)', verticalAlign: 'top' }}>
+                        <div style={{ fontWeight: 800, lineHeight: 1.25 }}>{homeName}</div>
+                        <div style={{ fontSize: '0.72rem', opacity: 0.75, fontWeight: 600 }}>{homeTeam?.abbrev || m.home_team}</div>
+                      </td>
                       {cats.map(c => {
                         const hv = m.categories[c].home
                         const av = m.categories[c].away
@@ -138,7 +186,7 @@ export default async function MatchupsPage({
                         const numA = typeof av === 'number' ? av : null
                         const isWinner = !isTBD && numH !== null && numA !== null &&
                           ((numH > numA && !lowerIsBetter) || (numH < numA && lowerIsBetter))
-                        const displayVal = numH !== null && !Number.isInteger(numH) ? numH.toFixed(3) : hv
+                        const displayVal = formatCategoryValue(c, hv)
                         return (
                           <td key={c} style={{ 
                             padding: '0.8rem', 
