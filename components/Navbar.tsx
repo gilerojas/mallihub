@@ -7,46 +7,84 @@ import RefreshButton from '@/components/RefreshButton'
 
 export type NavbarFreshness = { scheduleLine: string; dataLine: string }
 
-export default function Navbar({ freshness }: { freshness: NavbarFreshness | null }) {
+export default function Navbar({ freshness, isLive }: { freshness: NavbarFreshness | null, isLive: boolean }) {
   const pathname = usePathname()
 
   return (
-    <nav className="navbar">
-      <div className="nav-top">
-        <Link href="/dashboard" className="nav-brand" aria-label="MalliHub — go to league hub">
-          Malli<span>Hub</span>
-        </Link>
-        <div style={{ padding: '0 1rem', display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-          {freshness && (
-            <div className="nav-freshness">
-              <div className="nav-freshness-title">League</div>
-              <div className="nav-freshness-schedule">{freshness.scheduleLine}</div>
-              <div className="nav-freshness-data">{freshness.dataLine}</div>
-            </div>
-          )}
-          <RefreshButton />
-          <form action={logoutAction}>
-            <button type="submit" className="logout-btn">
-              Sign Out
-            </button>
-          </form>
-        </div>
-      </div>
+    <>
+      <nav className="bg-card-bg-alt border-b border-border-warm sticky top-0 z-50">
+        <div className="max-w-screen-xl mx-auto px-4">
+          <div className="flex justify-between items-center h-16">
+            <Link href="/dashboard" className="flex items-center gap-2 text-accent-green font-black text-lg tracking-tight hover:opacity-80 transition-opacity">
+              <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>sports_baseball</span>
+              Malli<span className="text-accent-orange">Hub</span>
+            </Link>
 
-      <div className="tab-container">
-        <Link href="/dashboard" className={`nav-tab ${pathname.startsWith('/dashboard') ? 'active' : ''}`}>
-          Hub
-        </Link>
-        <Link href="/matchups" className={`nav-tab ${pathname.startsWith('/matchups') ? 'active' : ''}`}>
-          Matchups
-        </Link>
-        <Link href="/players" className={`nav-tab ${pathname.startsWith('/players') ? 'active' : ''}`}>
-          Players
-        </Link>
-        <Link href="/teams" className={`nav-tab ${pathname.startsWith('/teams') ? 'active' : ''}`}>
-          Teams
-        </Link>
-      </div>
-    </nav>
+            <div className="flex items-center gap-4">
+              {isLive && (
+                <div className="status-pill status-live px-2 py-1 flex items-center gap-1.5 shadow-sm">
+                  <span className="w-1.5 h-1.5 bg-white rounded-full animate-pulse"></span>
+                  LIVE
+                </div>
+              )}
+              <div className="hidden md:flex flex-col items-end justify-center mr-4">
+                {freshness && (
+                  <>
+                    <div className="text-[10px] font-bold text-text-secondary uppercase tracking-wider">{freshness.scheduleLine}</div>
+                    <div className="text-[9px] text-text-secondary/70">{freshness.dataLine}</div>
+                  </>
+                )}
+              </div>
+              <RefreshButton />
+              <form action={logoutAction}>
+                <button type="submit" className="text-text-secondary hover:text-accent-red transition-colors flex items-center justify-center p-1" title="Sign Out">
+                  <span className="material-symbols-outlined">logout</span>
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <div className="hidden md:flex gap-8 overflow-x-auto hide-scrollbar border-t border-border-warm/30 pt-1">
+            <DesktopTab href="/dashboard" label="Hub" currentPath={pathname} />
+            <DesktopTab href="/matchups" label="Matchups" currentPath={pathname} />
+            <DesktopTab href="/players" label="Players" currentPath={pathname} />
+            <DesktopTab href="/teams" label="Teams" currentPath={pathname} />
+          </div>
+        </div>
+      </nav>
+
+      <nav className="fixed bottom-0 left-0 w-full flex justify-around items-center px-2 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] bg-card-bg-alt/95 backdrop-blur-md border-t border-border-warm z-50 md:hidden">
+        <BottomTab href="/dashboard" icon="dashboard" label="Dashboard" currentPath={pathname} />
+        <BottomTab href="/matchups" icon="swap_horiz" label="Matchups" currentPath={pathname} />
+        <BottomTab href="/players" icon="leaderboard" label="Players" currentPath={pathname} />
+        <BottomTab href="/teams" icon="groups" label="Teams" currentPath={pathname} />
+      </nav>
+    </>
+  )
+}
+
+function DesktopTab({ href, label, currentPath }: { href: string, label: string, currentPath: string }) {
+  const active = currentPath.startsWith(href)
+  return (
+    <Link 
+      href={href} 
+      className={`py-3 text-sm font-semibold whitespace-nowrap transition-colors relative ${active ? 'text-text-primary' : 'text-text-secondary hover:text-text-primary'}`}
+    >
+      {label}
+      {active && <div className="absolute bottom-0 left-0 w-full h-[3px] bg-accent-orange rounded-t-sm" />}
+    </Link>
+  )
+}
+
+function BottomTab({ href, icon, label, currentPath }: { href: string, icon: string, label: string, currentPath: string }) {
+  const active = currentPath.startsWith(href)
+  return (
+    <Link 
+      href={href} 
+      className={`flex flex-col items-center justify-center py-1.5 px-4 rounded-xl transition-all active:scale-95 ${active ? 'text-accent-green bg-accent-green/10' : 'text-text-secondary hover:text-text-primary'}`}
+    >
+      <span className="material-symbols-outlined text-[24px]" style={{ fontVariationSettings: active ? "'FILL' 1" : "'FILL' 0" }}>{icon}</span>
+      <span className="text-[10px] font-bold tracking-wide mt-1">{label}</span>
+    </Link>
   )
 }

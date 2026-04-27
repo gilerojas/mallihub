@@ -7,7 +7,17 @@ MalliHub is the FantasyXII league hub built with Next.js and backed at runtime b
 - The app reads standings, matchups, and team metadata from `public.web_snapshots.payload`
 - Weekly player leaderboards come from Supabase warehouse tables and prefer the `get_weekly_top_performers` RPC
 - The canonical live warehouse contract is documented in `docs/supabase_backend_contract.md`
-- Runtime reads use `SUPABASE_URL` + `SUPABASE_ANON_KEY`
+- Runtime reads use **`SUPABASE_URL` + `SUPABASE_ANON_KEY` only** (RLS read policies). Never deploy the service-role key to Vercel.
+
+## Environment variables
+
+Copy [`.env.example`](./.env.example) to `.env.local` and fill in:
+
+| Variable | Required | Notes |
+|----------|----------|--------|
+| `PASSWORD` | Yes | Shared league gate; **≥16 characters in production** |
+| `SUPABASE_URL` | Yes | Project URL |
+| `SUPABASE_ANON_KEY` | Yes | Dashboard → API → `anon` `public` |
 
 ## Getting Started
 
@@ -33,6 +43,7 @@ Apply these migrations to the linked Supabase project for the full backend exper
 - `supabase/migrations/20260413140000_backfill_stats_teams_from_rosters.sql`
 - `supabase/migrations/20260413145000_live_warehouse_contract.sql`
 - `supabase/migrations/20260413150000_backend_read_models.sql`
+- `supabase/migrations/20260419120000_mallihub_rls_anon_read_hardening.sql` — RLS + anon `SELECT` (required before using only the anon key on Vercel)
 
 The app will fall back gracefully if the new read RPCs are not deployed yet, but performance and freshness metadata are best once they are applied.
 

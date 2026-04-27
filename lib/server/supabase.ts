@@ -6,7 +6,7 @@ let serverClient: SupabaseClient | null = null
 let runtimeInfo:
   | {
       projectRef: string | null
-      keySource: 'service_role' | 'anon'
+      keySource: 'anon'
     }
   | null = null
 
@@ -23,19 +23,16 @@ export function getServerSupabaseRuntimeInfo() {
 
   const url = process.env.SUPABASE_URL?.trim()
   const anonKey = process.env.SUPABASE_ANON_KEY?.trim()
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-  const keySource = serviceRoleKey ? 'service_role' : 'anon'
-  const key = serviceRoleKey ?? anonKey
 
-  if (!url || !key) {
+  if (!url || !anonKey) {
     throw new Error(
-      'SUPABASE_URL and either SUPABASE_SERVICE_ROLE_KEY or SUPABASE_ANON_KEY must be set for MalliHub data access.',
+      'SUPABASE_URL and SUPABASE_ANON_KEY must be set for MalliHub (read-only via RLS). Do not use the service role key in this app.',
     )
   }
 
   runtimeInfo = {
     projectRef: getProjectRef(url),
-    keySource,
+    keySource: 'anon' as const,
   }
 
   return runtimeInfo
@@ -46,15 +43,13 @@ export function getServerSupabase(): SupabaseClient {
 
   const url = process.env.SUPABASE_URL?.trim()
   const anonKey = process.env.SUPABASE_ANON_KEY?.trim()
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-  const key = serviceRoleKey ?? anonKey
-  if (!url || !key) {
+  if (!url || !anonKey) {
     throw new Error(
-      'SUPABASE_URL and either SUPABASE_SERVICE_ROLE_KEY or SUPABASE_ANON_KEY must be set for MalliHub data access.',
+      'SUPABASE_URL and SUPABASE_ANON_KEY must be set for MalliHub data access.',
     )
   }
 
-  serverClient = createClient(url, key, {
+  serverClient = createClient(url, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
 

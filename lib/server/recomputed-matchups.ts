@@ -2,6 +2,7 @@ import 'server-only'
 
 import { unstable_cache } from 'next/cache'
 
+import { pitchingIpRowToOuts } from '@/lib/innings'
 import { MATCHUP_ISO_BOUNDS } from '@/lib/matchupDates'
 import {
   type BattingStatRow,
@@ -10,14 +11,15 @@ import {
   type MatchupCategoryKey,
   type PitchingStatRow,
   type RosterStatRow,
+  type TeamInfo,
   type WeeklyTeamAggregate,
   WAREHOUSE_CACHE_TAG,
 } from '@/lib/server/contracts'
 import { getServerSupabase } from '@/lib/server/supabase'
 import { getLatestWebSnapshot } from '@/lib/server/web-data'
 
-const BATTING_COLUMNS = 'date,espn_id,team_id,h,r,hr,tb,rbi,sb,ab,bb'
-const PITCHING_COLUMNS = 'date,espn_id,team_id,ip,k,qs,w,svhd,er,bb,h'
+const BATTING_COLUMNS = 'date,espn_id,team_abbrev,team_name,h,r,hr,tb,rbi,sb,ab,bb'
+const PITCHING_COLUMNS = 'date,espn_id,team_abbrev,team_name,ip,k,qs,w,svhd,er,bb,h'
 const ROSTER_COLUMNS = 'date,espn_id,lineup_slot'
 const PAGE_SIZE = 1000
 const LOWER_IS_BETTER = new Set<MatchupCategoryKey>(['ERA', 'WHIP'])
@@ -36,7 +38,8 @@ type TeamAccumulator = {
     bb: number
   }
   pitching: {
-    ip: number
+    /** Sum of pitching outs across roster rows (integer); never baseball-encoded floats. */
+    ipOuts: number
     k: number
     qs: number
     w: number
@@ -47,18 +50,8 @@ type TeamAccumulator = {
   }
 }
 
-
-
-function ipToOuts(ip: number): number {
-  const full = Math.floor(ip)
-  const partial = Math.round((ip - full) * 10)
-  return full * 3 + partial
-}
-
-function outsToIp(outs: number): number {
-  const full = Math.floor(outs / 3)
-  const partial = outs % 3
-  return full + partial / 10
+function normalizeKey(value: string | null | undefined): string {
+  return (value ?? '').trim().toUpperCase()
 }
 
 function round(value: number, digits: number): number {
@@ -71,15 +64,31 @@ function makeAccumulator(team: string): TeamAccumulator {
     team,
     rowCount: 0,
     batting: { h: 0, r: 0, hr: 0, tb: 0, rbi: 0, sb: 0, ab: 0, bb: 0 },
-    pitching: { ip: 0, k: 0, qs: 0, w: 0, svhd: 0, er: 0, bb: 0, h: 0 },
+    pitching: { ipOuts: 0, k: 0, qs: 0, w: 0, svhd: 0, er: 0, bb: 0, h: 0 },
   }
 }
 
+function buildTeamNameMap(teams: Record<string, TeamInfo>): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const [abbrev, team] of Object.entries(teams)) {
+    out.set(normalizeKey(abbrev), abbrev)
+    out.set(normalizeKey(team.name), abbrev)
+  }
+  return out
+}
+
 function resolveFantasyTeam(
-  row: { team_id: string | number | null },
+  row: { team_abbrev: string | null; team_name: string | null },
+  teamNameMap: Map<string, string>,
 ): string | null {
-  if (row.team_id == null) return null
-  return String(row.team_id).trim()
+  const abbrev = normalizeKey(row.team_abbrev)
+  if (abbrev) {
+    return teamNameMap.get(abbrev) ?? row.team_abbrev?.trim() ?? null
+  }
+
+  const name = normalizeKey(row.team_name)
+  if (!name) return null
+  return teamNameMap.get(name) ?? row.team_name?.trim() ?? null
 }
 
 async function fetchWindowRows<T>(
@@ -120,7 +129,7 @@ function finalizeAccumulator(acc: TeamAccumulator): WeeklyTeamAggregate {
         acc.batting.tb / acc.batting.ab
       : 0
 
-  const totalOuts = ipToOuts(acc.pitching.ip)
+  const totalOuts = acc.pitching.ipOuts
   const realIp = totalOuts > 0 ? totalOuts / 3 : 0
 
   const era = realIp > 0 ? (acc.pitching.er / realIp) * 9 : 999
@@ -153,11 +162,13 @@ function finalizeAccumulator(acc: TeamAccumulator): WeeklyTeamAggregate {
 function aggregateWeeklyTeamStats(
   battingRows: BattingStatRow[],
   pitchingRows: PitchingStatRow[],
+  teams: Record<string, TeamInfo>,
 ): Map<string, { aggregate: WeeklyTeamAggregate; rowCount: number }> {
+  const teamNameMap = buildTeamNameMap(teams)
   const accs = new Map<string, TeamAccumulator>()
 
   for (const row of battingRows) {
-    const team = resolveFantasyTeam(row)
+    const team = resolveFantasyTeam(row, teamNameMap)
     if (!team) continue
     const acc = accs.get(team) ?? makeAccumulator(team)
     acc.rowCount += 1
@@ -173,15 +184,13 @@ function aggregateWeeklyTeamStats(
   }
 
   for (const row of pitchingRows) {
-    const team = resolveFantasyTeam(row)
+    const team = resolveFantasyTeam(row, teamNameMap)
     if (!team) continue
     const acc = accs.get(team) ?? makeAccumulator(team)
     acc.rowCount += 1
-    
-    const currentOuts = ipToOuts(acc.pitching.ip)
-    const addedOuts = ipToOuts(row.ip ?? 0)
-    acc.pitching.ip = outsToIp(currentOuts + addedOuts)
-    
+
+    acc.pitching.ipOuts += pitchingIpRowToOuts(row.ip)
+
     acc.pitching.k += row.k ?? 0
     acc.pitching.qs += row.qs ?? 0
     acc.pitching.w += row.w ?? 0
@@ -333,6 +342,7 @@ const getRecomputedWeekMatchupsCached = unstable_cache(
     const aggregates = aggregateWeeklyTeamStats(
       activeBattingRows,
       activePitchingRows,
+      snapshot.payload.teams,
     )
 
     return scheduled.map((matchup) => {
@@ -358,7 +368,12 @@ const getRecomputedWeekMatchupsCached = unstable_cache(
       }
     })
   },
-  ['recomputed-matchups-week'],
+  [
+    'recomputed-matchups-week',
+    // Bump when matchup math changes so local `.next` fetch cache is not reused forever.
+    'ip-outs-v2',
+    process.env.VERCEL_DEPLOYMENT_ID ?? 'local',
+  ],
   { revalidate: 300, tags: [WAREHOUSE_CACHE_TAG] },
 )
 

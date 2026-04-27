@@ -31,7 +31,7 @@ type WarehouseStatusRpcRow = {
 
 export type SnapshotDiagnostics = {
   projectRef: string | null
-  keySource: 'service_role' | 'anon'
+  keySource: 'anon'
   issue: 'ok' | 'no_visible_snapshot' | 'missing_payload' | 'query_error'
   error: string | null
   latestVisibleWeek: number | null
@@ -286,4 +286,21 @@ export function formatWarehouseFreshnessDisplay(
 export function formatWarehouseFreshnessLabel(freshness: WarehouseFreshness): string {
   const { scheduleLine, dataLine } = formatWarehouseFreshnessDisplay(freshness)
   return `${scheduleLine} — ${dataLine}`
+}
+
+const EXPORT_UPDATED_TZ = 'America/New_York'
+
+/** Navbar line for `web_data.json` / payload `meta.last_updated` (US Eastern). */
+export function formatExportUpdatedForNav(
+  iso: string | null | undefined,
+): string | null {
+  if (!iso?.trim()) return null
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return null
+  const formatted = d.toLocaleString('en-US', {
+    timeZone: EXPORT_UPDATED_TZ,
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
+  return `Export updated: ${formatted} ET`
 }

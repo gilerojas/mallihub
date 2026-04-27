@@ -59,7 +59,6 @@ export type TeamStanding = {
 
 export type TeamInfo = {
   name: string
-  abbrev: string
   owner: string
   record: string
 }
@@ -122,9 +121,8 @@ export type BattingStatRow = {
   date: string
   espn_id: string | number
   player_name: string
-  team_id: string | null
-  team_name: string | null
   team_abbrev: string | null
+  team_name: string | null
   ab: number | null
   bb: number | null
   h: number | null
@@ -139,10 +137,10 @@ export type PitchingStatRow = {
   date: string
   espn_id: string | number
   player_name: string
-  team_id: string | null
-  team_name: string | null
   team_abbrev: string | null
-  ip: number | null
+  team_name: string | null
+  /** Decimal thirds from sync, or baseball string from CSV (e.g. ``6.1``). */
+  ip: number | string | null
   k: number | null
   qs: number | null
   w: number | null

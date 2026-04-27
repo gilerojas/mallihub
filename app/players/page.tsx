@@ -1,102 +1,131 @@
+import React from 'react'
+import { getLeagueMeta, getMatchupWeeksSorted } from '@/lib/server/league'
 import { getTopPerformers } from '@/lib/server/leaderboards'
-import { type TopPlayer } from '@/lib/server/contracts'
-import { getLeagueMeta } from '@/lib/server/league'
-import { MATCHUP_DATES, MATCHUP_ISO_BOUNDS } from '@/lib/matchupDates'
 import WeekSelector from '@/components/WeekSelector'
+import { MATCHUP_CATEGORY_ORDER } from '@/lib/server/contracts'
 
 export default async function PlayersPage({
   searchParams,
 }: {
   searchParams: { [key: string]: string | string[] | undefined }
 }) {
-  const meta = await getLeagueMeta()
-  const currentLiveWeek = meta?.week || 1
+  const [meta, availableWeeks] = await Promise.all([
+    getLeagueMeta(),
+    getMatchupWeeksSorted(),
+  ])
 
-  // Allow URL-based week selection, defaulting to the live week
-  const selectedWeek = searchParams.week ? parseInt(searchParams.week as string) : currentLiveWeek
-  const availableWeeks = Array.from({ length: 21 }, (_, i) => i + 1)
+  const fromParam = searchParams.week ? parseInt(searchParams.week as string, 10) : NaN
+  const selectedWeek = Number.isFinite(fromParam) ? fromParam : meta?.week ?? 1
 
-  const topData = await getTopPerformers(selectedWeek)
-  const dateStr = MATCHUP_DATES[selectedWeek] ? ` (${MATCHUP_DATES[selectedWeek]})` : ''
-
-  const renderLeaderboard = (title: string, data: TopPlayer[], formatValue: (v: number) => number | string = (v) => v) => (
-    <div style={{ marginBottom: '1.5rem' }}>
-      <h3 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: '0.6rem', color: 'var(--color-slate)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{title}</h3>
-      {!data || data.length === 0 ? (
-        <p style={{ color: 'var(--color-slate)', opacity: 0.5, fontSize: '0.85rem', fontStyle: 'italic' }}>No data yet</p>
-      ) : (
-        <table className="data-table" style={{ fontSize: '0.9rem' }}>
-          <tbody>
-            {data.map((p, i) => (
-              <tr key={i}>
-                <td style={{ width: '30px', fontWeight: 800, color: i === 0 ? 'var(--color-burnt-orange)' : 'var(--color-slate)' }}>{i + 1}</td>
-                <td style={{ fontWeight: 600 }}>{p.name}</td>
-                <td style={{ color: 'var(--color-slate)', fontSize: '0.8rem', paddingRight: '0.5rem' }}>{p.team}</td>
-                <td style={{ textAlign: 'right', fontWeight: 800, color: i === 0 ? 'var(--color-dark-teal)' : 'inherit' }}>{formatValue(p.value)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
-  )
-
-  const isEmpty = !topData || (topData.batters.hr.length === 0 && topData.pitchers.k.length === 0)
+  const topPerformers = await getTopPerformers(selectedWeek)
 
   return (
-    <div>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
-        <h1 style={{ margin: 0 }}>Top Performers</h1>
-        <WeekSelector currentWeek={selectedWeek} availableWeeks={availableWeeks} />
+    <div className="space-y-6">
+      <div className="flex flex-col items-center">
+        {availableWeeks.length > 0 && <WeekSelector currentWeek={selectedWeek} availableWeeks={availableWeeks} />}
       </div>
-      <p style={{ color: 'var(--color-slate)', marginBottom: '2rem', fontSize: '0.9rem' }}>
-        Matchup {selectedWeek}{dateStr}
-      </p>
 
-      {isEmpty ? (
-        <div className="card" style={{ textAlign: 'center', padding: '3rem' }}>
-          <p style={{ fontSize: '2rem', marginBottom: '1rem' }}>⏳</p>
-          <p style={{ fontWeight: 700, color: 'var(--color-dark-teal)', fontSize: '1.1rem' }}>
-            No data available yet for this matchup period.
-          </p>
-          {MATCHUP_ISO_BOUNDS[selectedWeek] && (
-            <p style={{ color: 'var(--color-slate)', marginTop: '0.5rem' }}>
-              Stats will appear as games are played ({MATCHUP_ISO_BOUNDS[selectedWeek].start} – {MATCHUP_ISO_BOUNDS[selectedWeek].end}).
-            </p>
-          )}
+      {!meta && (
+        <p className="text-text-secondary">
+          No league snapshot in Supabase yet — player leaderboards will appear after you upload{' '}
+          <code className="text-xs bg-page-bg px-1 py-0.5 rounded">web_snapshots</code> via the sync pipeline.
+        </p>
+      )}
+
+      {meta && !topPerformers && (
+        <div className="text-center py-12 bg-card-bg-alt rounded-xl border border-border-warm shadow-sm">
+          <p className="text-text-secondary font-bold">Week {selectedWeek} hasn't started yet.</p>
+          <p className="text-text-secondary/70 text-sm mt-1">Leaderboards will populate after games are played.</p>
         </div>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '2rem' }}>
+      )}
 
-          {/* BATTING */}
-          <div className="card">
-            <h2 style={{ color: 'var(--color-burnt-orange)', borderBottom: '2px solid var(--color-warm-cream)', paddingBottom: '0.5rem', marginBottom: '1.5rem' }}>
-              Batters
+      {topPerformers && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {/* Batting Section */}
+          <div className="space-y-6">
+            <h2 className="text-accent-orange uppercase tracking-widest text-sm font-black border-b-2 border-accent-orange/20 pb-2 flex items-center gap-2">
+              <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>sports_baseball</span>
+              Batting Leaders
             </h2>
-            {renderLeaderboard('Hits (H)', topData.batters.h)}
-            {renderLeaderboard('Runs (R)', topData.batters.r)}
-            {renderLeaderboard('Home Runs (HR)', topData.batters.hr)}
-            {renderLeaderboard('Total Bases (TB)', topData.batters.tb)}
-            {renderLeaderboard('Runs Batted In (RBI)', topData.batters.rbi)}
-            {renderLeaderboard('Stolen Bases (SB)', topData.batters.sb)}
-            {renderLeaderboard('OPS', topData.batters.ops, v => typeof v === 'number' ? v.toFixed(3) : v)}
+            
+            <div className="space-y-6">
+              {MATCHUP_CATEGORY_ORDER.map((catKey) => {
+                const lowerKey = catKey.toLowerCase()
+                // @ts-ignore - dynamic key access
+                const list = topPerformers.batters[lowerKey]
+                if (!list || list.length === 0) return null
+                
+                return (
+                  <div key={`bat-${catKey}`} className="card p-0 overflow-hidden border border-border-warm">
+                    <div className="bg-card-bg-alt px-4 py-2 border-b border-border-warm/50">
+                      <h3 className="text-xs font-black text-text-primary">{catKey}</h3>
+                    </div>
+                    <div className="bg-card-bg-alt">
+                      {list.map((p: any, idx: number) => {
+                        let rankClass = "rank-pill-default"
+                        if (idx === 0) rankClass = "rank-pill-first"
+                        else if (idx < 3) rankClass = "rank-pill-playoff"
+
+                        return (
+                          <div key={idx} className="flex items-center px-4 py-2.5 border-b border-page-bg last:border-b-0 hover:bg-page-bg transition-colors">
+                            <span className={`rank-pill ${rankClass} scale-90`}>{idx + 1}</span>
+                            <div className="ml-3 flex-1 flex flex-col sm:flex-row sm:items-center justify-between">
+                              <div className="font-bold text-text-primary text-sm line-clamp-1">{p.name} <span className="text-[10px] font-bold text-text-secondary ml-1 bg-page-bg px-1.5 py-0.5 rounded">{p.team}</span></div>
+                              <div className="font-mono font-bold text-text-primary text-sm mt-0.5 sm:mt-0">{catKey === 'OPS' ? p.value.toFixed(3) : p.value}</div>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
           </div>
 
-          {/* PITCHING */}
-          <div className="card">
-            <h2 style={{ color: 'var(--color-forest-green)', borderBottom: '2px solid var(--color-warm-cream)', paddingBottom: '0.5rem', marginBottom: '1.5rem' }}>
-              Pitchers
+          {/* Pitching Section */}
+          <div className="space-y-6">
+            <h2 className="text-accent-green uppercase tracking-widest text-sm font-black border-b-2 border-accent-green/20 pb-2 flex items-center gap-2">
+              <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>sports_baseball</span>
+              Pitching Leaders
             </h2>
-            {renderLeaderboard('Strikeouts (K)', topData.pitchers.k)}
-            {renderLeaderboard('Quality Starts (QS)', topData.pitchers.qs)}
-            {renderLeaderboard('Wins (W)', topData.pitchers.w)}
-            {renderLeaderboard('Saves + Holds (SVHD)', topData.pitchers.svhd)}
-            {renderLeaderboard('ERA (Min 5 IP)', topData.pitchers.era, v => typeof v === 'number' ? v.toFixed(2) : v)}
-            {renderLeaderboard('WHIP (Min 5 IP)', topData.pitchers.whip, v => typeof v === 'number' ? v.toFixed(2) : v)}
-            {renderLeaderboard('K/9 (Min 5 IP)', topData.pitchers.k9, v => typeof v === 'number' ? v.toFixed(1) : v)}
-          </div>
+            
+            <div className="space-y-6">
+              {MATCHUP_CATEGORY_ORDER.map((catKey) => {
+                let lowerKey = catKey.toLowerCase()
+                if (lowerKey === 'k/9') lowerKey = 'k9'
+                
+                // @ts-ignore - dynamic key access
+                const list = topPerformers.pitchers[lowerKey]
+                if (!list || list.length === 0) return null
+                
+                return (
+                  <div key={`pit-${catKey}`} className="card p-0 overflow-hidden border border-border-warm">
+                    <div className="bg-card-bg-alt px-4 py-2 border-b border-border-warm/50">
+                      <h3 className="text-xs font-black text-text-primary">{catKey}</h3>
+                    </div>
+                    <div className="bg-card-bg-alt">
+                      {list.map((p: any, idx: number) => {
+                        let rankClass = "rank-pill-default"
+                        if (idx === 0) rankClass = "rank-pill-first"
+                        else if (idx < 3) rankClass = "rank-pill-playoff"
 
+                        return (
+                          <div key={idx} className="flex items-center px-4 py-2.5 border-b border-page-bg last:border-b-0 hover:bg-page-bg transition-colors">
+                            <span className={`rank-pill ${rankClass} scale-90`}>{idx + 1}</span>
+                            <div className="ml-3 flex-1 flex flex-col sm:flex-row sm:items-center justify-between">
+                              <div className="font-bold text-text-primary text-sm line-clamp-1">{p.name} <span className="text-[10px] font-bold text-text-secondary ml-1 bg-page-bg px-1.5 py-0.5 rounded">{p.team}</span></div>
+                              <div className="font-mono font-bold text-text-primary text-sm mt-0.5 sm:mt-0">{['ERA', 'WHIP', 'K/9'].includes(catKey) ? p.value.toFixed(2) : p.value}</div>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
         </div>
       )}
     </div>

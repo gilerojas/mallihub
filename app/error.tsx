@@ -16,17 +16,20 @@ export default function Error({
 
   return (
     <div className="error-page">
-      <h1>Something went wrong</h1>
-      <p className="error-page-message">
-        {error.message || 'An unexpected error occurred while loading this page.'}
-      </p>
-      <div className="error-page-actions">
-        <button type="button" className="auth-button" onClick={() => reset()}>
-          Try again
-        </button>
-        <Link href="/dashboard" className="error-page-secondary-link">
-          Hub home
-        </Link>
+      <div className="card-highlight text-center max-w-md w-full">
+        <span className="material-symbols-outlined text-6xl text-accent-red mb-4">error</span>
+        <h1 className="text-2xl font-black text-text-primary mb-2">Something went wrong</h1>
+        <p className="text-text-secondary mb-8">
+          {error.message || 'An unexpected error occurred while loading this page.'}
+        </p>
+        <div className="flex flex-col gap-3">
+          <button type="button" className="auth-button" onClick={() => reset()}>
+            Try again
+          </button>
+          <Link href="/dashboard" className="text-text-secondary hover:text-accent-orange font-bold text-sm transition-colors">
+            Return to Hub
+          </Link>
+        </div>
       </div>
     </div>
   )

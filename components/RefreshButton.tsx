@@ -31,22 +31,11 @@ export default function RefreshButton() {
           ? `Cache cleared; last click ${lastRefreshAt}. Export time only changes after a new upload to Supabase.`
           : 'Revalidate cached data and reload from Supabase'
       }
-      style={{
-        padding: '0.5rem 1rem',
-        borderRadius: '8px',
-        backgroundColor: 'var(--color-dark-teal)',
-        border: 'none',
-        color: 'white',
-        fontWeight: 800,
-        fontSize: '0.8rem',
-        cursor: isRefreshing ? 'wait' : 'pointer',
-        boxShadow: '0 2px 5px rgba(0,0,0,0.1)',
-        opacity: isRefreshing ? 0.7 : 1,
-        transition: 'all 0.2s ease',
-        marginLeft: 'auto'
-      }}
+      className={`flex items-center justify-center p-2 rounded-lg bg-text-primary text-white hover:bg-charcoal transition-all active:scale-95 shadow-sm ${isRefreshing ? 'opacity-70 cursor-wait' : ''}`}
     >
-      {isRefreshing ? 'SYNCING...' : lastRefreshAt ? `REFRESH (${lastRefreshAt})` : 'REFRESH DATA'}
+      <span className={`material-symbols-outlined text-[20px] ${isRefreshing ? 'animate-spin' : ''}`}>
+        refresh
+      </span>
     </button>
   )
 }

@@ -28,12 +28,15 @@ export default function LoginPage() {
   return (
     <div className="auth-container">
       <div className="auth-card">
-        <h1 className="auth-title">MalliHub</h1>
-        <p className="auth-subtitle">
+        <div className="flex justify-center items-center gap-2 mb-2 text-accent-green">
+          <span className="material-symbols-outlined text-[40px]" style={{ fontVariationSettings: "'FILL' 1" }}>sports_baseball</span>
+        </div>
+        <h1 className="text-4xl font-black text-text-primary tracking-tight mb-2">Malli<span className="text-accent-orange">Hub</span></h1>
+        <p className="text-text-secondary mb-8 text-sm">
           FantasyXII league hub — enter your password below to open standings, matchups, and rosters.
         </p>
         
-        <form onSubmit={handleSubmit} className="auth-form">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <input 
             type="password" 
             name="password" 
@@ -45,7 +48,7 @@ export default function LoginPage() {
             {isLoading ? 'Accessing...' : 'Enter Hub'}
           </button>
           
-          {error && <p className="error-msg">{error}</p>}
+          {error && <p className="text-accent-red text-sm font-semibold mt-2">{error}</p>}
         </form>
       </div>
     </div>

@@ -1,1 +1,0 @@
-"""FantasyXII pipeline package."""

@@ -7,35 +7,41 @@ import {
   formatWarehouseFreshnessDisplay,
   getWarehouseFreshness,
 } from '@/lib/server/web-data'
+import { getLeagueMeta } from '@/lib/server/league'
+import { getMatchupWeekPhase } from '@/lib/matchupDates'
 
 export const metadata: Metadata = {
   title: 'MalliHub | FantasyXII',
   description: 'FantasyXII League Hub',
-  icons: {
-    icon: '/favicon.ico',
-    apple: '/favicon.ico',
-  },
+  icons: { icon: '/favicon.ico', apple: '/favicon.ico' },
 }
 
-export default async function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const isAuth = cookies().has('mallihub_auth')
-  const freshness = isAuth
-    ? formatWarehouseFreshnessDisplay(await getWarehouseFreshness())
-    : null
+
+  let freshness = null
+  let isLive = false
+  if (isAuth) {
+    const [f, meta] = await Promise.all([
+      getWarehouseFreshness().then(formatWarehouseFreshnessDisplay),
+      getLeagueMeta(),
+    ])
+    freshness = f
+    if (meta) {
+      isLive = getMatchupWeekPhase(meta.week) === 'ongoing'
+    }
+  }
 
   return (
     <html lang="en">
+      <head>
+        <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+      </head>
       <body>
-        <div className="layout-container">
-          {isAuth && <Navbar freshness={freshness} />}
-          <main className="main-content">
-            {children}
-          </main>
-        </div>
+        {isAuth && <Navbar freshness={freshness} isLive={isLive} />}
+        <main className={`max-w-screen-xl mx-auto w-full px-4 py-6 ${isAuth ? 'pb-24 md:pb-6' : ''}`}>
+          {children}
+        </main>
       </body>
     </html>
   )

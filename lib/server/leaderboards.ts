@@ -2,6 +2,7 @@ import 'server-only'
 
 import { unstable_cache } from 'next/cache'
 
+import { outsToDecimalIp, pitchingIpRowToOuts } from '@/lib/innings'
 import { MATCHUP_ISO_BOUNDS } from '@/lib/matchupDates'
 import {
   type BattingStatRow,
@@ -177,7 +178,7 @@ function aggregateTopPerformers(
     {
       name: string
       team: string
-      ip: number
+      ipOuts: number
       k: number
       qs: number
       w: number
@@ -197,7 +198,7 @@ function aggregateTopPerformers(
       current = {
         name: row.player_name,
         team: displayTeam(row),
-        ip: 0,
+        ipOuts: 0,
         k: 0,
         qs: 0,
         w: 0,
@@ -209,7 +210,7 @@ function aggregateTopPerformers(
       pitchingByPlayer.set(id, current)
     }
 
-    current.ip += row.ip ?? 0
+    current.ipOuts += pitchingIpRowToOuts(row.ip)
     current.k += row.k ?? 0
     current.qs += row.qs ?? 0
     current.w += row.w ?? 0
@@ -221,7 +222,9 @@ function aggregateTopPerformers(
 
   const batterValues = Array.from(battingByPlayer.values())
   const pitcherValues = Array.from(pitchingByPlayer.values())
-  const qualifiedPitchers = pitcherValues.filter((row) => row.ip >= MIN_IP_PITCHING_LEADERS)
+  const qualifiedPitchers = pitcherValues.filter(
+    (row) => outsToDecimalIp(row.ipOuts) >= MIN_IP_PITCHING_LEADERS,
+  )
 
   return {
     batters: {
@@ -266,27 +269,36 @@ function aggregateTopPerformers(
         'desc',
       ),
       era: topN(
-        qualifiedPitchers.map((row) => ({
-          name: row.name,
-          team: row.team,
-          value: row.ip > 0 ? (row.er / row.ip) * 9 : 999,
-        })),
+        qualifiedPitchers.map((row) => {
+          const ip = outsToDecimalIp(row.ipOuts)
+          return {
+            name: row.name,
+            team: row.team,
+            value: ip > 0 ? (row.er / ip) * 9 : 999,
+          }
+        }),
         'asc',
       ),
       whip: topN(
-        qualifiedPitchers.map((row) => ({
-          name: row.name,
-          team: row.team,
-          value: row.ip > 0 ? (row.bb + row.h) / row.ip : 999,
-        })),
+        qualifiedPitchers.map((row) => {
+          const ip = outsToDecimalIp(row.ipOuts)
+          return {
+            name: row.name,
+            team: row.team,
+            value: ip > 0 ? (row.bb + row.h) / ip : 999,
+          }
+        }),
         'asc',
       ),
       k9: topN(
-        qualifiedPitchers.map((row) => ({
-          name: row.name,
-          team: row.team,
-          value: row.ip > 0 ? (row.k / row.ip) * 9 : 0,
-        })),
+        qualifiedPitchers.map((row) => {
+          const ip = outsToDecimalIp(row.ipOuts)
+          return {
+            name: row.name,
+            team: row.team,
+            value: ip > 0 ? (row.k / ip) * 9 : 0,
+          }
+        }),
         'desc',
       ),
     },

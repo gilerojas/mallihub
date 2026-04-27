@@ -32,32 +32,33 @@ export default async function MatchupsPage({
   const weekMatchups = await getMatchupsForWeek(selectedWeek)
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
-        <h1>Head to Head</h1>
+    <div className="space-y-6">
+      <div className="flex flex-col items-center">
         {availableWeeks.length > 0 && <WeekSelector currentWeek={selectedWeek} availableWeeks={availableWeeks} />}
       </div>
 
       {meta && (
-        <p className="matchups-source-note">
-          Scores and category totals below are recomputed from Supabase warehouse rows for this matchup
-          week. Snapshot data still provides the schedule and team metadata, but the category winners come
-          from `batting_stats` and `pitching_stats`.
-        </p>
+        <div className="bg-card-bg-alt border border-border-warm rounded-lg p-4 mb-6 shadow-sm">
+          <p className="text-xs text-text-secondary leading-relaxed">
+            <strong className="text-text-primary">Note:</strong> Scores and category totals below are recomputed from Supabase warehouse rows for this matchup
+            week. Snapshot data still provides the schedule and team metadata, but the category winners come
+            from <code className="bg-page-bg px-1 rounded font-mono">batting_stats</code> and <code className="bg-page-bg px-1 rounded font-mono">pitching_stats</code>.
+          </p>
+        </div>
       )}
 
       {!meta && (
-        <p style={{ marginTop: '1rem', color: 'var(--color-slate)', lineHeight: 1.5 }}>
+        <p className="text-text-secondary">
           No league snapshot in Supabase yet — matchups will appear after you upload{' '}
-          <code style={{ fontSize: '0.85em' }}>web_snapshots</code> via the sync pipeline.
+          <code className="text-xs bg-page-bg px-1 py-0.5 rounded">web_snapshots</code> via the sync pipeline.
         </p>
       )}
       
       {weekMatchups.length === 0 && (
-        <p style={{ color: 'var(--color-slate)' }}>No matchups scheduled or data available for Week {selectedWeek}.</p>
+        <p className="text-text-secondary text-center py-12 font-bold bg-card-bg-alt rounded-xl border border-border-warm">No matchups scheduled or data available for Week {selectedWeek}.</p>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      <div className="flex flex-col gap-6">
         {weekMatchups.map((m, idx) => {
           const homeTeam = teams[m.home_team]
           const awayTeam = teams[m.away_team]
@@ -70,13 +71,23 @@ export default async function MatchupsPage({
           const isTBD = m.score === 'TBD' || m.score === '0-0-0'
           const matchupPhase = getMatchupWeekPhase(m.week)
           const displayScore = scoreFromWinnerPerspective(m.score, m.result)
-          const statusLabel = isTBD
-            ? matchupPhase === 'future'
-              ? 'Upcoming'
-              : matchupPhase === 'ongoing'
-                ? 'In Progress'
-                : 'Final unavailable'
-            : displayScore
+          
+          let statusPillClass = "status-upcoming"
+          let statusLabel = "UPCOMING"
+          
+          if (isTBD) {
+            if (matchupPhase === 'ongoing') {
+              statusPillClass = "status-ongoing"
+              statusLabel = "IN PROGRESS"
+            } else if (matchupPhase !== 'future') {
+              statusPillClass = "status-pill bg-text-secondary text-white"
+              statusLabel = "FINAL (NO DATA)"
+            }
+          } else {
+            statusPillClass = "status-final"
+            statusLabel = "FINAL"
+          }
+          
           const matchTokens = !isTBD ? m.score.split('-') : []
           let homeCatsWon = 0
           let awayCatsWon = 0
@@ -88,66 +99,53 @@ export default async function MatchupsPage({
           const isAwayWinner = !isTBD && awayCatsWon > homeCatsWon
 
           return (
-            <div key={idx} style={{ 
-              display: 'flex', 
-              flexDirection: 'column',
-              background: 'var(--color-off-white)', 
-              borderRadius: '12px', 
-              overflow: 'hidden',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.06)',
-            }}>
+            <div key={idx} className="card p-0 overflow-hidden border border-border-warm">
               {/* Top Side: Teams & Matchup Score */}
-              <div style={{ 
-                padding: '1.5rem', 
-                borderBottom: '1px solid var(--color-warm-cream)',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '0.8rem',
-                backgroundColor: 'rgba(255, 255, 255, 0.5)'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width: '100%', gap: '2rem' }}>
-                  <div style={{ textAlign: 'right', flex: 1 }}>
-                    <div style={{ fontWeight: 800, fontSize: '1.3rem', color: isAwayWinner ? 'var(--color-forest-green)' : 'var(--color-dark-teal)' }}>{awayName}</div>
+              <div className="p-6 bg-card-bg-alt border-b border-border-warm text-center flex flex-col items-center">
+                <div className="flex justify-center items-center w-full gap-4 md:gap-8 mb-2">
+                  <div className="text-right flex-1">
+                    <div className={`font-extrabold text-lg md:text-xl line-clamp-1 ${isAwayWinner ? 'text-accent-green' : 'text-text-primary'}`}>
+                      {awayName}
+                    </div>
                   </div>
-                  <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--color-slate)', opacity: 0.7 }}>vs</div>
-                  <div style={{ textAlign: 'left', flex: 1 }}>
-                     <div style={{ fontWeight: 800, fontSize: '1.3rem', color: isHomeWinner ? 'var(--color-forest-green)' : 'var(--color-dark-teal)' }}>{homeName}</div>
+                  <div className="text-sm font-semibold text-text-secondary opacity-70 px-2 bg-page-bg rounded-full">VS</div>
+                  <div className="text-left flex-1">
+                    <div className={`font-extrabold text-lg md:text-xl line-clamp-1 ${isHomeWinner ? 'text-accent-green' : 'text-text-primary'}`}>
+                      {homeName}
+                    </div>
                   </div>
                 </div>
-                <div style={{ fontWeight: 800, fontSize: '1.5rem', color: isTBD ? 'var(--color-slate)' : 'var(--color-dark-teal)', marginTop: '0.5rem', letterSpacing: '2px', opacity: isTBD ? 0.6 : 1 }}>
-                  {statusLabel}
+                
+                <div className={`text-3xl font-black font-mono tracking-widest mt-2 ${isTBD ? 'text-text-secondary opacity-60' : 'text-text-primary'}`}>
+                  {isTBD ? '0-0-0' : displayScore}
+                </div>
+                <div className="mt-2">
+                  <span className={`status-pill ${statusPillClass}`}>{statusLabel}</span>
                 </div>
               </div>
 
-              {/* Right Side: Data Table */}
-              <div style={{ flex: '1 1 auto', overflowX: 'auto', backgroundColor: 'white' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'center', minWidth: '600px' }}>
+              {/* Bottom Side: Data Table */}
+              <div className="overflow-x-auto hide-scrollbar bg-card-bg">
+                <table className="data-table">
                   <thead>
                     <tr>
-                       <th colSpan={cats.length + 1} style={{ padding: '0.5rem', borderBottom: '1px solid var(--color-warm-cream)', color: 'var(--color-slate)', fontSize: '0.8rem', letterSpacing: '0.05em' }}>BATTING & PITCHING</th>
+                       <th colSpan={cats.length + 1} className="!py-2 !px-4 text-center bg-card-bg-alt border-b border-border-warm text-[10px]">
+                         BATTING & PITCHING
+                       </th>
                     </tr>
                     <tr>
-                      <th style={{ padding: '0.8rem', borderBottom: '1px solid var(--color-warm-cream)' }}></th>
+                      <th className="!bg-card-bg-alt sticky left-0 z-10 border-r border-border-warm/50">TEAM</th>
                       {cats.map(c => (
-                        <th key={c} style={{ padding: '0.8rem', borderBottom: '1px solid var(--color-warm-cream)', color: 'var(--color-slate)', fontSize: '0.85rem' }}>{c}</th>
+                        <th key={c} className="text-center">{c}</th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="bg-card-bg-alt divide-y divide-border-warm/50">
                     {/* Away Row */}
-                    <tr>
-                      <td
-                        style={{
-                          padding: '0.8rem',
-                          textAlign: 'left',
-                          color: 'var(--color-slate)',
-                          borderBottom: '1px solid var(--color-warm-cream)',
-                          verticalAlign: 'top',
-                        }}
-                      >
-                        <div style={{ fontWeight: 800, lineHeight: 1.25 }}>{awayName}</div>
-                        <div style={{ fontSize: '0.72rem', opacity: 0.75, fontWeight: 600 }}>{awayTeam?.abbrev || m.away_team}</div>
+                    <tr className="hover:bg-page-bg transition-colors">
+                      <td className="sticky left-0 z-10 bg-card-bg-alt border-r border-border-warm/50">
+                        <div className="font-bold text-text-primary line-clamp-1">{awayName}</div>
+                        <div className="text-[10px] font-bold text-text-secondary mt-0.5">{m.away_team}</div>
                       </td>
                       {cats.map(c => {
                         const hv = m.categories[c].home
@@ -157,26 +155,26 @@ export default async function MatchupsPage({
                         const numA = typeof av === 'number' ? av : null
                         const isWinner = !isTBD && numA !== null && numH !== null && 
                           ((numA > numH && !lowerIsBetter) || (numA < numH && lowerIsBetter))
+                        const isTie = !isTBD && numA !== null && numH !== null && numA === numH
                         const displayVal = formatCategoryValue(c, av)
+                        
+                        let cellClass = ""
+                        if (isWinner) cellClass = "cell-win"
+                        else if (isTie) cellClass = "cell-tie"
+                        else cellClass = "text-text-secondary"
+
                         return (
-                          <td key={c} style={{ 
-                            padding: '0.8rem', 
-                            borderBottom: '1px solid var(--color-warm-cream)',
-                            backgroundColor: isWinner ? 'rgba(102, 187, 106, 0.15)' : 'transparent',
-                            color: isWinner ? 'var(--color-forest-green)' : 'var(--color-slate)',
-                            fontWeight: isWinner ? 700 : 500,
-                            fontFamily: 'var(--font-mono)'
-                          }}>
+                          <td key={c} className={`text-center font-bold ${cellClass}`}>
                             {displayVal}
                           </td>
                         )
                       })}
                     </tr>
                     {/* Home Row */}
-                    <tr>
-                      <td style={{ padding: '0.8rem', textAlign: 'left', color: 'var(--color-slate)', verticalAlign: 'top' }}>
-                        <div style={{ fontWeight: 800, lineHeight: 1.25 }}>{homeName}</div>
-                        <div style={{ fontSize: '0.72rem', opacity: 0.75, fontWeight: 600 }}>{homeTeam?.abbrev || m.home_team}</div>
+                    <tr className="hover:bg-page-bg transition-colors">
+                      <td className="sticky left-0 z-10 bg-card-bg-alt border-r border-border-warm/50">
+                        <div className="font-bold text-text-primary line-clamp-1">{homeName}</div>
+                        <div className="text-[10px] font-bold text-text-secondary mt-0.5">{m.home_team}</div>
                       </td>
                       {cats.map(c => {
                         const hv = m.categories[c].home
@@ -186,15 +184,16 @@ export default async function MatchupsPage({
                         const numA = typeof av === 'number' ? av : null
                         const isWinner = !isTBD && numH !== null && numA !== null &&
                           ((numH > numA && !lowerIsBetter) || (numH < numA && lowerIsBetter))
+                        const isTie = !isTBD && numA !== null && numH !== null && numA === numH
                         const displayVal = formatCategoryValue(c, hv)
+                        
+                        let cellClass = ""
+                        if (isWinner) cellClass = "cell-win"
+                        else if (isTie) cellClass = "cell-tie"
+                        else cellClass = "text-text-secondary"
+
                         return (
-                          <td key={c} style={{ 
-                            padding: '0.8rem', 
-                            backgroundColor: isWinner ? 'rgba(102, 187, 106, 0.15)' : 'transparent',
-                            color: isWinner ? 'var(--color-forest-green)' : 'var(--color-slate)',
-                            fontWeight: isWinner ? 700 : 500,
-                            fontFamily: 'var(--font-mono)'
-                          }}>
+                          <td key={c} className={`text-center font-bold ${cellClass}`}>
                             {displayVal}
                           </td>
                         )
