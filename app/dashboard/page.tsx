@@ -186,7 +186,8 @@ export default async function DashboardPage() {
     getSnapshotMatchups(),
     getDashboardInsights(),
   ])
-  const topPerformers = meta ? await getTopPerformers(meta.week) : null
+  const activeWeek = insights?.week ?? meta?.week ?? 1
+  const topPerformers = meta ? await getTopPerformers(activeWeek) : null
   
   const PLAYOFF_SPOTS = 7
 
@@ -216,7 +217,7 @@ export default async function DashboardPage() {
     )
   }
 
-  const streaks = computeStreaksFromMatchups(snapshotMatchups, meta.week)
+  const streaks = computeStreaksFromMatchups(snapshotMatchups, activeWeek)
   const hottest = pickHottestWinStreak(standings, streaks)
   const hasHotStreak = hottest !== null
   
@@ -230,7 +231,7 @@ export default async function DashboardPage() {
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
           <span className="text-label-caps uppercase tracking-wider text-text-secondary mb-1 block">Current Period</span>
-          <h1 className="mb-0 text-4xl font-black tracking-tight text-text-primary">Week {meta.week}</h1>
+          <h1 className="mb-0 text-4xl font-black tracking-tight text-text-primary">Week {activeWeek}</h1>
           <p className="mt-2 text-sm font-semibold text-text-secondary">
             {insights?.weekLabel ?? 'Live matchup'} - Updated {new Date(meta.last_updated).toLocaleString()}
           </p>

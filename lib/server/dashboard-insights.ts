@@ -3,7 +3,12 @@ import 'server-only'
 import { unstable_cache } from 'next/cache'
 
 import { pitchingIpRowToOuts } from '@/lib/innings'
-import { MATCHUP_DATES, MATCHUP_ISO_BOUNDS, calendarDateInTimeZone } from '@/lib/matchupDates'
+import {
+  MATCHUP_DATES,
+  MATCHUP_ISO_BOUNDS,
+  calendarDateInTimeZone,
+  getCurrentMatchupWeek,
+} from '@/lib/matchupDates'
 import { buildCategoryOutcomes } from '@/lib/matchupCategoryOutcome'
 import {
   type BattingStatRow,
@@ -459,7 +464,8 @@ const getDashboardInsightsCached = unstable_cache(
     if (!snapshot) return null
 
     const { meta, matchups, teams, standings } = snapshot.payload
-    const bounds = MATCHUP_ISO_BOUNDS[meta.week]
+    const activeWeek = getCurrentMatchupWeek(meta.week)
+    const bounds = MATCHUP_ISO_BOUNDS[activeWeek]
     if (!bounds) return null
 
     const today = calendarDateInTimeZone(new Date())
@@ -480,7 +486,7 @@ const getDashboardInsightsCached = unstable_cache(
       }
     }
 
-    const currentMatchups = matchups.filter((matchup) => matchup.week === meta.week)
+    const currentMatchups = matchups.filter((matchup) => matchup.week === activeWeek)
     const marketMatchups = currentMatchups.map((matchup) => {
       const priorHomeProb = standingPrior(matchup.home_team, matchup.away_team, standings)
       const points = visibleDates.map((date, index) => {
@@ -528,16 +534,16 @@ const getDashboardInsightsCached = unstable_cache(
     })
 
     return {
-      week: meta.week,
-      weekLabel: MATCHUP_DATES[meta.week] ?? `Week ${meta.week}`,
+      week: activeWeek,
+      weekLabel: MATCHUP_DATES[activeWeek] ?? `Week ${activeWeek}`,
       asOfDate,
       totalDays: allDates.length,
       completedDays: visibleDates.length,
-      weeklyForm: buildWeeklyForm(matchups, teams, standings, meta.week),
+      weeklyForm: buildWeeklyForm(matchups, teams, standings, activeWeek),
       marketMatchups,
     }
   },
-  ['dashboard-insights-v1', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
+  ['dashboard-insights-v2-active-week', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
   { revalidate: 300, tags: [WAREHOUSE_CACHE_TAG] },
 )
 

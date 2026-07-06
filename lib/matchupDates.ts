@@ -90,3 +90,15 @@ export function getMatchupWeekPhase(
   if (today > b.end) return 'past'
   return 'ongoing'
 }
+
+export function getCurrentMatchupWeek(
+  fallbackWeek: number,
+  now: Date = new Date(),
+  timeZone: string = DEFAULT_MATCHUP_TZ,
+): number {
+  const today = calendarDateInTimeZone(now, timeZone)
+  const current = Object.entries(MATCHUP_ISO_BOUNDS).find(([, bounds]) =>
+    today >= bounds.start && today <= bounds.end
+  )
+  return current ? Number(current[0]) : fallbackWeek
+}
