@@ -18,7 +18,7 @@ export default async function TeamsPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col items-center mb-8">
-        <span className="text-label-caps uppercase tracking-widest text-text-secondary mb-1">MALLIHUB DIRECTORY</span>
+        <span className="text-label-caps uppercase tracking-wider text-text-secondary mb-1">MalliHub Directory</span>
         <h1 className="text-3xl font-black text-text-primary mb-0">League Teams</h1>
       </div>
 
@@ -35,7 +35,7 @@ export default async function TeamsPage() {
             <Link key={id} href={`/teams/${id}`} className="block h-full group">
               <div className="card-highlight h-full flex items-center gap-4 border-border-warm bg-card-bg-alt">
                 {/* Avatar */}
-                <div className="w-14 h-14 shrink-0 rounded-xl flex items-center justify-center leading-none bg-accent-green/10 text-accent-green group-hover:bg-accent-green/20 transition-all group-hover:scale-105">
+                <div className="w-14 h-14 shrink-0 rounded-lg flex items-center justify-center leading-none bg-accent-green/10 text-accent-green group-hover:bg-accent-green/20 transition-all group-hover:scale-105">
                   <span className="font-black text-xs tracking-tight text-center px-1">
                     {displayTag}
                   </span>

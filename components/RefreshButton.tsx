@@ -26,12 +26,13 @@ export default function RefreshButton() {
     <button 
       onClick={handleRefresh}
       disabled={isRefreshing}
+      aria-label="Refresh MalliHub data"
       title={
         lastRefreshAt
           ? `Cache cleared; last click ${lastRefreshAt}. Export time only changes after a new upload to Supabase.`
           : 'Revalidate cached data and reload from Supabase'
       }
-      className={`flex items-center justify-center p-2 rounded-lg bg-text-primary text-white hover:bg-charcoal transition-all active:scale-95 shadow-sm ${isRefreshing ? 'opacity-70 cursor-wait' : ''}`}
+      className={`flex items-center justify-center p-2 rounded-md bg-text-primary text-white hover:bg-charcoal transition-all active:scale-95 shadow-sm ${isRefreshing ? 'opacity-70 cursor-wait' : ''}`}
     >
       <span className={`material-symbols-outlined text-[20px] ${isRefreshing ? 'animate-spin' : ''}`}>
         refresh

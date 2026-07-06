@@ -1,12 +1,18 @@
 import React from 'react'
 import Link from 'next/link'
 
-import { getLeagueMeta, getStandings, getTeams } from '@/lib/server/league'
+import { getLeagueMeta, getSnapshotMatchups, getStandings, getTeams } from '@/lib/server/league'
 import { getTopPerformers } from '@/lib/server/leaderboards'
+import { computeStreaksFromMatchups, pickHottestWinStreak } from '@/lib/server/streaks'
 import { getLatestSnapshotDiagnostics } from '@/lib/server/web-data'
 
 export default async function DashboardPage() {
-  const [standings, meta, teams] = await Promise.all([getStandings(), getLeagueMeta(), getTeams()])
+  const [standings, meta, teams, snapshotMatchups] = await Promise.all([
+    getStandings(),
+    getLeagueMeta(),
+    getTeams(),
+    getSnapshotMatchups(),
+  ])
   const topPerformers = meta ? await getTopPerformers(meta.week) : null
   
   const PLAYOFF_SPOTS = 7
@@ -25,7 +31,7 @@ export default async function DashboardPage() {
           Run the FantasyXII sync that uploads <code className="text-xs bg-page-bg px-1 py-0.5 rounded">web_data</code>{' '}
           (or insert a row with a non-null <code className="text-xs bg-page-bg px-1 py-0.5 rounded">payload</code>), then refresh.
         </p>
-        <div className="bg-page-bg p-4 rounded-xl text-sm text-text-secondary font-mono">
+        <div className="bg-page-bg p-4 rounded-lg text-sm text-text-secondary font-mono">
           <strong className="block mb-2 text-text-primary font-sans">Runtime diagnostics</strong>
           <div>Project: {diagnostics.projectRef ?? 'unknown'}</div>
           <div>Credential: {diagnostics.keySource}</div>
@@ -37,23 +43,19 @@ export default async function DashboardPage() {
     )
   }
 
-  const hotStreakTeam = standings.reduce((prev, current) => {
-    const prevW = prev.streak.startsWith('W') ? parseInt(prev.streak.slice(1)) || 0 : 0
-    const currW = current.streak.startsWith('W') ? parseInt(current.streak.slice(1)) || 0 : 0
-    return (currW > prevW) ? current : prev
-  }, standings[0])
-  
-  const hasHotStreak = hotStreakTeam && hotStreakTeam.streak.startsWith('W') && parseInt(hotStreakTeam.streak.slice(1)) > 0
+  const streaks = computeStreaksFromMatchups(snapshotMatchups, meta.week)
+  const hottest = pickHottestWinStreak(standings, streaks)
+  const hasHotStreak = hottest !== null
   
   // Get top players if available
-  const topBatter = topPerformers?.batters?.ops?.[0]
-  const topPitcher = topPerformers?.pitchers?.k?.[0]
+  const topBatter = topPerformers?.batters?.malliscore?.[0]
+  const topPitcher = topPerformers?.pitchers?.malliscore?.[0]
 
   return (
     <div className="space-y-8">
       {/* Week Header */}
       <div className="flex flex-col items-center justify-center mb-8">
-        <span className="text-label-caps uppercase tracking-widest text-text-secondary mb-1">CURRENT PERIOD</span>
+        <span className="text-label-caps uppercase tracking-wider text-text-secondary mb-1">Current Period</span>
         <span className="text-3xl font-black text-text-primary">Week {meta.week}</span>
         <span className="text-xs font-semibold text-text-secondary mt-2">
           Updated: {new Date(meta.last_updated).toLocaleString()}
@@ -62,7 +64,7 @@ export default async function DashboardPage() {
 
       {/* Highlights Bento */}
       <section>
-        <h2 className="text-label-caps uppercase tracking-widest text-text-secondary mb-3 px-1">League Highlights</h2>
+        <h2 className="text-label-caps uppercase tracking-wider text-text-secondary mb-3 px-1">League Highlights</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Top Batter */}
           <div className="card-highlight group">
@@ -71,11 +73,14 @@ export default async function DashboardPage() {
             </div>
             <div className="relative z-10 flex flex-col h-full justify-between gap-4">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-text-secondary mb-1">TOP BATTER (OPS)</p>
+                <p className="text-[10px] font-black uppercase tracking-wider text-text-secondary mb-1">Top Batter</p>
+                <p className="text-[9px] font-bold uppercase tracking-wider text-text-secondary/80 mb-0.5">Performance Score</p>
                 <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-1">{topBatter?.name || 'N/A'}</h3>
               </div>
               <div className="flex items-baseline justify-between mt-auto">
-                <span className="text-4xl font-black text-text-primary tracking-tight">{topBatter?.value.toFixed(3) || '0.000'}</span>
+                <span className="text-4xl font-black text-text-primary tracking-tight">
+                  {topBatter != null ? topBatter.value.toFixed(2) : 'N/A'}
+                </span>
                 <span className="text-xs font-bold text-text-secondary">{topBatter?.team || ''}</span>
               </div>
             </div>
@@ -88,11 +93,11 @@ export default async function DashboardPage() {
             </div>
             <div className="relative z-10 flex flex-col h-full justify-between gap-4">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-accent-orange mb-1">HOTTEST TEAM</p>
-                <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-1">{hasHotStreak ? (teams[hotStreakTeam.team]?.name || hotStreakTeam.team) : 'None'}</h3>
+                <p className="text-[10px] font-black uppercase tracking-wider text-accent-orange mb-1">Hottest Team</p>
+                <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-1">{hasHotStreak ? (teams[hottest.team]?.name || hottest.team) : 'None'}</h3>
               </div>
               <div className="flex items-baseline justify-between mt-auto">
-                <span className="text-4xl font-black text-text-primary tracking-tight">{hasHotStreak ? hotStreakTeam.streak : '-'}</span>
+                <span className="text-4xl font-black text-text-primary tracking-tight">{hasHotStreak ? hottest.streak : '-'}</span>
               </div>
             </div>
           </div>
@@ -104,11 +109,14 @@ export default async function DashboardPage() {
             </div>
             <div className="relative z-10 flex flex-col h-full justify-between gap-4">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-text-secondary mb-1">TOP PITCHER (K)</p>
+                <p className="text-[10px] font-black uppercase tracking-wider text-text-secondary mb-1">Top Pitcher</p>
+                <p className="text-[9px] font-bold uppercase tracking-wider text-text-secondary/80 mb-0.5">Performance Score</p>
                 <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-1">{topPitcher?.name || 'N/A'}</h3>
               </div>
               <div className="flex items-baseline justify-between mt-auto">
-                <span className="text-4xl font-black text-text-primary tracking-tight">{topPitcher?.value || '0'}</span>
+                <span className="text-4xl font-black text-text-primary tracking-tight">
+                  {topPitcher != null ? topPitcher.value.toFixed(2) : 'N/A'}
+                </span>
                 <span className="text-xs font-bold text-text-secondary">{topPitcher?.team || ''}</span>
               </div>
             </div>
@@ -119,7 +127,7 @@ export default async function DashboardPage() {
       {/* Standings */}
       <section>
         <div className="flex items-center justify-between mb-3 px-1">
-          <h2 className="text-label-caps uppercase tracking-widest text-text-secondary m-0">LEAGUE STANDINGS</h2>
+          <h2 className="text-label-caps uppercase tracking-wider text-text-secondary m-0">League Standings</h2>
           <span className="text-[10px] font-bold text-accent-orange bg-accent-orange/10 px-2 py-1 rounded">Top {PLAYOFF_SPOTS} Qualify</span>
         </div>
         
@@ -173,7 +181,7 @@ export default async function DashboardPage() {
                       </tr>
                       {isLastPlayoffSpot && (
                         <tr>
-                          <td colSpan={6} className="!p-0 border-b-2 border-accent-orange" />
+                          <td colSpan={6} className="!p-0 border-b border-accent-orange" />
                         </tr>
                       )}
                     </React.Fragment>

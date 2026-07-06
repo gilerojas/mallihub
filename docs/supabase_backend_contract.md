@@ -34,6 +34,7 @@ MalliHub's runtime backend is Supabase. The Next.js app should treat the live `p
 - League UI slices (standings, matchups, teams, meta) are loaded through `lib/server/league.ts`, which reads the latest `web_snapshots` row once per cached request
 - `web_snapshots.payload` powers dashboard, matchups, and team pages
 - Weekly top performers should come from a Supabase RPC when available, with app-side fallback only as a compatibility path
+- **Batter Malliscore** (dashboard highlight): weighted z-scores over H, R, HR, TB, RBI, SB, and derived OPS for the matchup window; min 12 PA (`AB+BB`). Implemented in `lib/malliscore.ts`, aligned with `fantasyxii/stats/matchup_mvp.py`. Enriched on the RPC path by aggregating `batting_stats` rows (no separate RPC field yet).
 
 ## Operational Notes
 

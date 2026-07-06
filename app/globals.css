@@ -1,15 +1,35 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  @font-face {
+    font-family: 'Geist';
+    src: url('/fonts/GeistVF.woff') format('woff');
+    font-weight: 100 900;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Geist Mono';
+    src: url('/fonts/GeistMonoVF.woff') format('woff');
+    font-weight: 100 900;
+    font-display: swap;
+  }
   body {
     @apply bg-page-bg text-text-primary font-sans antialiased leading-relaxed;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,0.42), rgba(255,255,255,0) 260px),
+      radial-gradient(circle at 18% 0%, rgba(232,113,43,0.08), transparent 290px),
+      radial-gradient(circle at 92% 10%, rgba(46,125,50,0.07), transparent 320px),
+      #EDE8E0;
   }
   a { @apply text-inherit no-underline; }
   button { @apply cursor-pointer font-sans border-0 bg-transparent; }
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible {
+    @apply outline-none ring-2 ring-accent-orange ring-offset-2 ring-offset-page-bg;
+  }
   h1 { @apply text-3xl font-extrabold tracking-tight mb-6; }
   h2 { @apply text-xl font-bold mb-4; }
 }
@@ -28,8 +48,8 @@
   /* Auth */
   .auth-container { @apply min-h-screen flex flex-col items-center justify-center p-8; }
   .auth-card {
-    @apply bg-card-bg-alt p-10 rounded-2xl w-full max-w-sm text-center;
-    box-shadow: 0 10px 30px rgba(44, 62, 80, 0.1);
+    @apply bg-card-bg-alt p-10 rounded-lg w-full max-w-sm text-center border border-border-warm/80;
+    box-shadow: 0 16px 40px rgba(44, 62, 80, 0.10);
   }
   .auth-input {
     @apply w-full px-4 py-3 rounded-lg border border-border-warm bg-white text-base outline-none transition-all;
@@ -39,17 +59,18 @@
     box-shadow: 0 0 0 3px rgba(232, 113, 43, 0.15);
   }
   .auth-button {
-    @apply bg-accent-orange text-white px-6 py-3 rounded-lg font-bold text-base transition-all mt-2;
+    @apply bg-accent-orange text-white px-6 py-3 rounded-lg font-bold text-base transition-all mt-2 active:scale-[0.99];
   }
   .auth-button:hover { @apply bg-[#d8641f] -translate-y-0.5; }
 
   /* Cards */
   .card {
-    @apply bg-card-bg rounded-xl p-6;
-    box-shadow: 0 4px 16px rgba(44, 62, 80, 0.05);
+    @apply bg-card-bg-alt rounded-lg p-5 border border-border-warm/80;
+    box-shadow: 0 8px 22px rgba(44, 62, 80, 0.055);
   }
   .card-highlight {
-    @apply bg-card-bg-alt border border-border-warm rounded-xl p-5 relative overflow-hidden transition-all;
+    @apply bg-card-bg-alt border border-border-warm/80 rounded-lg p-5 relative overflow-hidden transition-all;
+    box-shadow: 0 8px 22px rgba(44, 62, 80, 0.045);
   }
   .card-highlight:hover {
     @apply -translate-y-1;
@@ -59,13 +80,13 @@
   /* Data tables */
   .data-table { @apply w-full border-collapse text-left; }
   .data-table th {
-    @apply px-4 py-3 font-semibold text-text-secondary text-xs uppercase tracking-wider border-b-2 border-page-bg;
+    @apply px-4 py-3 font-bold text-text-secondary text-[11px] uppercase tracking-wider border-b border-border-warm/70 bg-card-bg-alt;
   }
   .data-table td {
-    @apply px-4 py-3 border-b border-page-bg font-mono text-sm;
+    @apply px-4 py-2.5 border-b border-border-warm/45 font-mono text-sm;
   }
   .data-table tr:hover td {
-    background-color: rgba(46, 125, 50, 0.04);
+    background-color: rgba(46, 125, 50, 0.035);
   }
 
   /* Category cell highlighting */
@@ -74,7 +95,7 @@
 
   /* Rank badges */
   .rank-pill {
-    @apply inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-extrabold;
+    @apply inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-extrabold tabular-nums;
   }
   .rank-pill-first { @apply bg-accent-orange text-white; }
   .rank-pill-playoff { @apply bg-accent-green text-white; }
@@ -82,7 +103,7 @@
 
   /* Status pills */
   .status-pill {
-    @apply inline-flex items-center justify-center px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider whitespace-nowrap;
+    @apply inline-flex items-center justify-center px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider whitespace-nowrap;
   }
   .status-live { @apply bg-accent-red text-white; }
   .status-ongoing { @apply bg-accent-orange text-white; }

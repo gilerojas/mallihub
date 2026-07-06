@@ -4,6 +4,7 @@ import { unstable_cache } from 'next/cache'
 
 import { pitchingIpRowToOuts } from '@/lib/innings'
 import { MATCHUP_ISO_BOUNDS } from '@/lib/matchupDates'
+import { buildCategoryOutcomes, scoreFromCategories } from '@/lib/matchupCategoryOutcome'
 import {
   type BattingStatRow,
   type Matchup,
@@ -22,8 +23,6 @@ const BATTING_COLUMNS = 'date,espn_id,team_id,team_abbrev,team_name,h,r,hr,tb,rb
 const PITCHING_COLUMNS = 'date,espn_id,team_id,team_abbrev,team_name,ip,k,qs,w,svhd,er,bb,h'
 const ROSTER_COLUMNS = 'date,espn_id,lineup_slot'
 const PAGE_SIZE = 1000
-const LOWER_IS_BETTER = new Set<MatchupCategoryKey>(['ERA', 'WHIP'])
-
 type TeamAccumulator = {
   team: string
   rowCount: number
@@ -174,7 +173,7 @@ function aggregateWeeklyTeamStats(
   battingRows: BattingStatRow[],
   pitchingRows: PitchingStatRow[],
   teams: Record<string, TeamInfo>,
-): Map<string, { aggregate: WeeklyTeamAggregate; rowCount: number }> {
+): Map<string, { aggregate: WeeklyTeamAggregate; rowCount: number; ipOuts: number }> {
   const teamNameMap = buildTeamNameMap(teams)
   const accs = new Map<string, TeamAccumulator>()
 
@@ -215,7 +214,11 @@ function aggregateWeeklyTeamStats(
   return new Map(
     Array.from(accs.entries()).map(([team, acc]) => [
       team,
-      { aggregate: finalizeAccumulator(acc), rowCount: acc.rowCount },
+      {
+        aggregate: finalizeAccumulator(acc),
+        rowCount: acc.rowCount,
+        ipOuts: acc.pitching.ipOuts,
+      },
     ]),
   )
 }
@@ -264,6 +267,7 @@ function buildRecomputedCategories(
   home: WeeklyTeamAggregate | undefined,
   away: WeeklyTeamAggregate | undefined,
   snapshotCategories: Matchup['categories'],
+  espnOutcomes: Partial<Record<MatchupCategoryKey, 'home' | 'away' | 'tie'>>,
 ): Matchup['categories'] {
   const orderedKeys = Object.keys(snapshotCategories ?? {}).filter((key): key is MatchupCategoryKey =>
     MATCHUP_CATEGORY_ORDER.includes(key as MatchupCategoryKey),
@@ -276,47 +280,10 @@ function buildRecomputedCategories(
       {
         home: categoryValue(home, key),
         away: categoryValue(away, key),
+        outcome: espnOutcomes[key],
       },
     ]),
   )
-}
-
-function scoreRecomputedCategories(categories: Matchup['categories']): {
-  score: string
-  result: Matchup['result']
-} {
-  let homeWins = 0
-  let awayWins = 0
-  let ties = 0
-
-  for (const category of MATCHUP_CATEGORY_ORDER) {
-    const pair = categories[category]
-    if (!pair) continue
-    const home = typeof pair.home === 'number' ? pair.home : null
-    const away = typeof pair.away === 'number' ? pair.away : null
-    if (home === null || away === null) continue
-
-    if (Math.abs(home - away) < 1e-9) {
-      ties += 1
-      continue
-    }
-
-    const lowerWins = LOWER_IS_BETTER.has(category)
-    const homeBetter = lowerWins ? home < away : home > away
-    if (homeBetter) {
-      homeWins += 1
-    } else {
-      awayWins += 1
-    }
-  }
-
-  const result: Matchup['result'] =
-    homeWins === awayWins ? 'Tie' : homeWins > awayWins ? 'Home' : 'Away'
-
-  return {
-    score: `${homeWins}-${awayWins}-${ties}`,
-    result,
-  }
 }
 
 const getRecomputedWeekMatchupsCached = unstable_cache(
@@ -364,17 +331,29 @@ const getRecomputedWeekMatchupsCached = unstable_cache(
         return matchup
       }
 
+      const homeOuts = home?.ipOuts ?? 0
+      const awayOuts = away?.ipOuts ?? 0
+      // Cell styling follows ESPN snapshot math (layer 1); displayed totals are warehouse (layer 2).
+      const espnOutcomes = buildCategoryOutcomes(matchup.categories, homeOuts, awayOuts)
       const categories = buildRecomputedCategories(
         home?.aggregate,
         away?.aggregate,
         matchup.categories,
+        espnOutcomes,
       )
-      const { score, result } = scoreRecomputedCategories(categories)
+      const recomputed = scoreFromCategories(categories, homeOuts, awayOuts)
+      // Headline W-L-T: ESPN export on Drive (web_data.json → web_snapshots). Warehouse sums
+      // daily_stats for category cells only.
+      const snapScore = matchup.score
+      const headline =
+        snapScore !== 'TBD' && snapScore !== '0-0-0'
+          ? { score: snapScore, result: matchup.result }
+          : recomputed
 
       return {
         ...matchup,
-        score,
-        result,
+        score: headline.score,
+        result: headline.result,
         categories,
       }
     })
@@ -382,7 +361,7 @@ const getRecomputedWeekMatchupsCached = unstable_cache(
   [
     'recomputed-matchups-week',
     // Bump when matchup math changes so local `.next` fetch cache is not reused forever.
-    'ip-outs-v2',
+    'espn-headline-v5',
     process.env.VERCEL_DEPLOYMENT_ID ?? 'local',
   ],
   { revalidate: 300, tags: [WAREHOUSE_CACHE_TAG] },

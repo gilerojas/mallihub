@@ -4,7 +4,15 @@ export type Matchup = {
   away_team: string
   score: string
   result: string
-  categories: Record<string, { home: number | string; away: number | string }>
+  categories: Record<
+    string,
+    {
+      home: number | string
+      away: number | string
+      /** WIN/LOSS/TIE from ESPN snapshot values (layer 1); cells may show warehouse totals. */
+      outcome?: 'home' | 'away' | 'tie'
+    }
+  >
 }
 
 export const MATCHUP_CATEGORY_ORDER = [
@@ -66,7 +74,10 @@ export type TeamInfo = {
 
 export type TopPlayer = {
   name: string
+  /** Fantasy team abbrev (or name) from roster. */
   team: string
+  /** MLB club from daily stats (e.g. LAD, NYY). */
+  mlbTeam?: string
   value: number
 }
 
@@ -79,6 +90,8 @@ export type TopPerformersWeek = {
     rbi: TopPlayer[]
     sb: TopPlayer[]
     ops: TopPlayer[]
+    /** Carousel PerformanceScore (matchup_mvp.py); same metric as malliscore in lib/malliscore.ts. */
+    malliscore: TopPlayer[]
   }
   pitchers: {
     k: TopPlayer[]
@@ -88,6 +101,8 @@ export type TopPerformersWeek = {
     era: TopPlayer[]
     whip: TopPlayer[]
     k9: TopPlayer[]
+    /** Carousel PerformanceScore (matchup_mvp.py); same metric as lib/malliscore.ts pitchers. */
+    malliscore: TopPlayer[]
   }
 }
 
@@ -120,11 +135,13 @@ export type WarehouseFreshnessDisplay = {
 
 export type BattingStatRow = {
   date: string
+  mlb_id?: string | number | null
   espn_id: string | number
   player_name: string
   team_id: string | number | null
   team_abbrev: string | null
   team_name: string | null
+  mlb_team?: string | number | null
   ab: number | null
   bb: number | null
   h: number | null
@@ -137,11 +154,13 @@ export type BattingStatRow = {
 
 export type PitchingStatRow = {
   date: string
+  mlb_id?: string | number | null
   espn_id: string | number
   player_name: string
   team_id: string | number | null
   team_abbrev: string | null
   team_name: string | null
+  mlb_team?: string | number | null
   /** Decimal thirds from sync, or baseball string from CSV (e.g. ``6.1``). */
   ip: number | string | null
   k: number | null

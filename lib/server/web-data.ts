@@ -285,7 +285,7 @@ export function formatWarehouseFreshnessDisplay(
 /** Single-line fallback (e.g. logs); prefer `formatWarehouseFreshnessDisplay` in UI. */
 export function formatWarehouseFreshnessLabel(freshness: WarehouseFreshness): string {
   const { scheduleLine, dataLine } = formatWarehouseFreshnessDisplay(freshness)
-  return `${scheduleLine} — ${dataLine}`
+  return `${scheduleLine} - ${dataLine}`
 }
 
 const EXPORT_UPDATED_TZ = 'America/New_York'

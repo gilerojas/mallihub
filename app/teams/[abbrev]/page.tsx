@@ -1,4 +1,5 @@
 import { getTeam, getTeamMatchups, getTeams } from '@/lib/server/league'
+import { matchupOutcomeForTeam } from '@/lib/server/streaks'
 import { MATCHUP_DATES } from '@/lib/matchupDates'
 import { notFound } from 'next/navigation'
 
@@ -21,7 +22,7 @@ export default async function TeamProfilePage({
     <div className="space-y-8">
       {/* Team Header */}
       <div className="card bg-card-bg-alt border border-border-warm flex flex-col md:flex-row items-center md:items-start gap-6 p-8">
-        <div className="bg-accent-green/10 w-24 h-24 rounded-2xl flex items-center justify-center text-3xl font-black text-accent-green shadow-sm">
+        <div className="bg-accent-green/10 w-24 h-24 rounded-lg flex items-center justify-center text-3xl font-black text-accent-green shadow-sm">
           {team.abbrev || teamIdStr}
         </div>
         <div className="flex-1 text-center md:text-left">
@@ -35,7 +36,7 @@ export default async function TeamProfilePage({
 
       {/* Matchups Section */}
       <section>
-        <h2 className="text-label-caps uppercase tracking-widest text-text-secondary mb-3 px-1">SEASON MATCHUPS</h2>
+        <h2 className="text-label-caps uppercase tracking-wider text-text-secondary mb-3 px-1">Season Matchups</h2>
         <div className="card p-0 overflow-hidden border border-border-warm bg-card-bg-alt">
           <div className="overflow-x-auto hide-scrollbar">
             <table className="data-table">
@@ -63,22 +64,19 @@ export default async function TeamProfilePage({
                     }
                   }
 
-                  let resultClass = "status-upcoming"
-                  let resultLabel = m.result
+                  const outcome = matchupOutcomeForTeam(m, teamIdStr)
+                  let resultClass = 'status-upcoming'
+                  let resultLabel = 'TBD'
 
-                  if (m.result === 'WIN') {
-                    resultClass = "status-final"
-                    resultLabel = "WIN"
-                  } else if (m.result === 'LOSS') {
-                    resultClass = "bg-accent-red/10 text-accent-red"
-                    resultLabel = "LOSS"
-                  } else if (m.result === 'TIE') {
-                    resultClass = "bg-accent-gold/10 text-accent-gold"
-                    resultLabel = "TIE"
-                  } else if (m.result === 'ONGOING') {
-                    resultClass = "status-ongoing"
-                  } else if (m.result === 'UPCOMING') {
-                    resultClass = "status-upcoming"
+                  if (outcome === 'W') {
+                    resultClass = 'status-final'
+                    resultLabel = 'WON'
+                  } else if (outcome === 'L') {
+                    resultClass = 'bg-accent-red/10 text-accent-red'
+                    resultLabel = 'LOST'
+                  } else if (outcome === 'T') {
+                    resultClass = 'bg-accent-gold/10 text-accent-gold'
+                    resultLabel = 'TIE'
                   }
 
                   return (

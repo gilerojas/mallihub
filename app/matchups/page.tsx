@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import {
   getLeagueMeta,
   getMatchupWeeksSorted,
@@ -13,6 +14,22 @@ function formatCategoryValue(category: string, value: number | string): string |
   if (Number.isInteger(value)) return value
   if (category === 'OPS') return value.toFixed(4)
   return value.toFixed(3)
+}
+
+function numericCategoryWinner(
+  category: string,
+  home: number,
+  away: number,
+  side: 'home' | 'away',
+): { isWinner: boolean; isTie: boolean } {
+  const lowerIsBetter = category === 'ERA' || category === 'WHIP'
+  const isTie = Math.abs(home - away) < 1e-9
+  if (isTie) return { isWinner: false, isTie: true }
+  const homeWins =
+    (home > away && !lowerIsBetter) || (home < away && lowerIsBetter)
+  const awayWins = !homeWins
+  if (side === 'home') return { isWinner: homeWins, isTie: false }
+  return { isWinner: awayWins, isTie: false }
 }
 
 export default async function MatchupsPage({
@@ -34,28 +51,38 @@ export default async function MatchupsPage({
   return (
     <div className="space-y-6">
       <div className="flex flex-col items-center">
-        {availableWeeks.length > 0 && <WeekSelector currentWeek={selectedWeek} availableWeeks={availableWeeks} />}
+        {availableWeeks.length > 0 && (
+          <Suspense
+            fallback={
+              <div className="text-sm font-bold text-text-secondary mb-6">Loading week selector…</div>
+            }
+          >
+            <WeekSelector currentWeek={selectedWeek} availableWeeks={availableWeeks} />
+          </Suspense>
+        )}
       </div>
 
       {meta && (
         <div className="bg-card-bg-alt border border-border-warm rounded-lg p-4 mb-6 shadow-sm">
           <p className="text-xs text-text-secondary leading-relaxed">
-            <strong className="text-text-primary">Note:</strong> Scores and category totals below are recomputed from Supabase warehouse rows for this matchup
-            week. Snapshot data still provides the schedule and team metadata, but the category winners come
-            from <code className="bg-page-bg px-1 rounded font-mono">batting_stats</code> and <code className="bg-page-bg px-1 rounded font-mono">pitching_stats</code>.
+            <strong className="text-text-primary">Note:</strong> Headline W-L-T comes from ESPN via{' '}
+            <code className="bg-page-bg px-1 rounded font-mono">export-web</code> → Drive{' '}
+            <code className="bg-page-bg px-1 rounded font-mono">web_data.json</code> → Supabase. Category
+            cells sum Drive <code className="bg-page-bg px-1 rounded font-mono">daily_stats</code> (same pipeline
+            as GitHub daily extract).
           </p>
         </div>
       )}
 
       {!meta && (
         <p className="text-text-secondary">
-          No league snapshot in Supabase yet — matchups will appear after you upload{' '}
+          No league snapshot in Supabase yet. Matchups will appear after you upload{' '}
           <code className="text-xs bg-page-bg px-1 py-0.5 rounded">web_snapshots</code> via the sync pipeline.
         </p>
       )}
       
       {weekMatchups.length === 0 && (
-        <p className="text-text-secondary text-center py-12 font-bold bg-card-bg-alt rounded-xl border border-border-warm">No matchups scheduled or data available for Week {selectedWeek}.</p>
+        <p className="text-text-secondary text-center py-12 font-bold bg-card-bg-alt rounded-lg border border-border-warm">No matchups scheduled or data available for Week {selectedWeek}.</p>
       )}
 
       <div className="flex flex-col gap-6">
@@ -148,14 +175,28 @@ export default async function MatchupsPage({
                         <div className="text-[10px] font-bold text-text-secondary mt-0.5">{awayTeam?.abbrev || m.away_team}</div>
                       </td>
                       {cats.map(c => {
-                        const hv = m.categories[c].home
-                        const av = m.categories[c].away
-                        const lowerIsBetter = ['ERA', 'WHIP'].includes(c)
+                        const pair = m.categories?.[c]
+                        if (!pair) {
+                          return (
+                            <td key={c} className="text-center font-bold text-text-secondary">
+                              -
+                            </td>
+                          )
+                        }
+                        const hv = pair.home
+                        const av = pair.away
                         const numH = typeof hv === 'number' ? hv : null
                         const numA = typeof av === 'number' ? av : null
-                        const isWinner = !isTBD && numA !== null && numH !== null && 
-                          ((numA > numH && !lowerIsBetter) || (numA < numH && lowerIsBetter))
-                        const isTie = !isTBD && numA !== null && numH !== null && numA === numH
+                        let isWinner = false
+                        let isTie = false
+                        if (!isTBD && pair.outcome) {
+                          isWinner = pair.outcome === 'away'
+                          isTie = pair.outcome === 'tie'
+                        } else if (!isTBD && numA !== null && numH !== null) {
+                          const w = numericCategoryWinner(c, numH, numA, 'away')
+                          isWinner = w.isWinner
+                          isTie = w.isTie
+                        }
                         const displayVal = formatCategoryValue(c, av)
                         
                         let cellClass = ""
@@ -177,14 +218,28 @@ export default async function MatchupsPage({
                         <div className="text-[10px] font-bold text-text-secondary mt-0.5">{homeTeam?.abbrev || m.home_team}</div>
                       </td>
                       {cats.map(c => {
-                        const hv = m.categories[c].home
-                        const av = m.categories[c].away
-                        const lowerIsBetter = ['ERA', 'WHIP'].includes(c)
+                        const pair = m.categories?.[c]
+                        if (!pair) {
+                          return (
+                            <td key={c} className="text-center font-bold text-text-secondary">
+                              -
+                            </td>
+                          )
+                        }
+                        const hv = pair.home
+                        const av = pair.away
                         const numH = typeof hv === 'number' ? hv : null
                         const numA = typeof av === 'number' ? av : null
-                        const isWinner = !isTBD && numH !== null && numA !== null &&
-                          ((numH > numA && !lowerIsBetter) || (numH < numA && lowerIsBetter))
-                        const isTie = !isTBD && numA !== null && numH !== null && numA === numH
+                        let isWinner = false
+                        let isTie = false
+                        if (!isTBD && pair.outcome) {
+                          isWinner = pair.outcome === 'home'
+                          isTie = pair.outcome === 'tie'
+                        } else if (!isTBD && numH !== null && numA !== null) {
+                          const w = numericCategoryWinner(c, numH, numA, 'home')
+                          isWinner = w.isWinner
+                          isTie = w.isTie
+                        }
                         const displayVal = formatCategoryValue(c, hv)
                         
                         let cellClass = ""

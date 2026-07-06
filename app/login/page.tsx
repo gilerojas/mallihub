@@ -33,7 +33,7 @@ export default function LoginPage() {
         </div>
         <h1 className="text-4xl font-black text-text-primary tracking-tight mb-2">Malli<span className="text-accent-orange">Hub</span></h1>
         <p className="text-text-secondary mb-8 text-sm">
-          FantasyXII league hub — enter your password below to open standings, matchups, and rosters.
+          FantasyXII league hub. Enter your password below to open standings, matchups, and rosters.
         </p>
         
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">

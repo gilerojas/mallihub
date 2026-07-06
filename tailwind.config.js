@@ -22,8 +22,8 @@ module.exports = {
         'charcoal': '#1A2530',
       },
       fontFamily: {
-        'sans': ['Inter', 'Arial', 'sans-serif'],
-        'mono': ['JetBrains Mono', 'Courier New', 'monospace'],
+        'sans': ['Geist', 'Arial', 'sans-serif'],
+        'mono': ['Geist Mono', 'Courier New', 'monospace'],
       },
       fontSize: {
         'display': ['52px', { lineHeight: '1.1', letterSpacing: '-0.02em', fontWeight: '800' }],

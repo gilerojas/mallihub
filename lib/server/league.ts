@@ -40,6 +40,14 @@ export async function getStandings(): Promise<TeamStanding[]> {
   return snap.payload.standings
 }
 
+/** Matchup rows from the latest web snapshot (ESPN/export_web results, not recomputed). */
+export async function getSnapshotMatchups(): Promise<Matchup[]> {
+  const snap = await getLatestWebSnapshot()
+  if (!snap) return []
+  assertPayloadShape(snap.payload)
+  return snap.payload.matchups
+}
+
 export async function getMatchups(): Promise<Matchup[]> {
   const snap = await getLatestWebSnapshot()
   if (!snap) return []
