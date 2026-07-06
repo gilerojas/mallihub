@@ -11,9 +11,9 @@ import { getLeagueMeta } from '@/lib/server/league'
 import { getMatchupWeekPhase } from '@/lib/matchupDates'
 
 export const metadata: Metadata = {
-  title: 'MalliHub | FantasyXII',
-  description: 'FantasyXII League Hub',
-  icons: { icon: '/favicon.ico', apple: '/favicon.ico' },
+  title: 'Mallitalytics | MalliHub',
+  description: 'FantasyXII League Hub by Mallitalytics',
+  icons: { icon: '/logos/mallitalytics-icon.png', apple: '/logos/mallitalytics-icon.png' },
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

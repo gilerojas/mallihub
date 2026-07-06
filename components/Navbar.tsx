@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { logoutAction } from '@/lib/auth'
 import RefreshButton from '@/components/RefreshButton'
@@ -15,9 +16,20 @@ export default function Navbar({ freshness, isLive }: { freshness: NavbarFreshne
       <nav className="bg-card-bg-alt/95 backdrop-blur-md border-b border-border-warm sticky top-0 z-50">
         <div className="max-w-screen-xl mx-auto px-4">
           <div className="flex justify-between items-center h-[60px] min-h-[60px] py-2 md:h-16 md:py-0">
-            <Link href="/dashboard" className="flex items-center gap-2 text-accent-green font-black text-lg tracking-tight hover:opacity-80 transition-opacity">
-              <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>sports_baseball</span>
-              Malli<span className="text-accent-orange">Hub</span>
+            <Link href="/dashboard" className="flex items-center gap-2 hover:opacity-85 transition-opacity" aria-label="Mallitalytics MalliHub dashboard">
+              <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg border border-border-warm bg-white shadow-sm">
+                <Image
+                  src="/logos/mallitalytics-icon.png"
+                  alt=""
+                  width={40}
+                  height={40}
+                  className="h-full w-full object-cover"
+                />
+              </span>
+              <span className="hidden sm:flex flex-col leading-none">
+                <span className="text-base font-black tracking-tight text-text-primary">Mallitalytics</span>
+                <span className="text-[10px] font-black uppercase tracking-wider text-accent-orange">MalliHub</span>
+              </span>
             </Link>
 
             <div className="flex items-center gap-2 sm:gap-3 md:gap-4">
