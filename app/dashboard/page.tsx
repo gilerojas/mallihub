@@ -11,10 +11,10 @@ function formatPct(value: number): string {
   return `${Math.round(value * 100)}%`
 }
 
-function sparklinePath(points: MatchupMarket['points'], side: 'home' | 'away'): string {
+function probabilityPath(points: MatchupMarket['points'], side: 'home' | 'away'): string {
   if (points.length === 0) return ''
-  const width = 240
-  const height = 64
+  const width = 260
+  const height = 140
   const xStep = points.length > 1 ? width / (points.length - 1) : 0
   return points
     .map((point, index) => {
@@ -26,18 +26,29 @@ function sparklinePath(points: MatchupMarket['points'], side: 'home' | 'away'): 
     .join(' ')
 }
 
-function MarketCard({ market }: { market: MatchupMarket }) {
+function ProbabilityCard({ market }: { market: MatchupMarket }) {
   const homePct = market.latestHomeProb
   const awayPct = 1 - homePct
   const homeLeads = homePct >= awayPct
   const latestPoint = market.points[market.points.length - 1]
+  const latestX = market.points.length > 1 ? 260 : 130
+  const xAxisPoints =
+    market.points.length <= 8
+      ? market.points
+      : market.points.filter((point, index) => index === 0 || index === market.points.length - 1 || point.dayNumber % 2 === 0)
+  const leaderName = homeLeads ? market.homeName : market.awayName
+  const leaderAbbrev = homeLeads ? market.homeAbbrev : market.awayAbbrev
+  const leaderPct = homeLeads ? homePct : awayPct
+  const yTicks = [1, 0.75, 0.5, 0.25, 0]
+  const chartWidth = 260
+  const chartHeight = 140
 
   return (
     <article className="card p-0 overflow-hidden">
       <div className="border-b border-border-warm/60 bg-card-bg px-4 py-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-wider text-text-secondary">Win Market</p>
+            <p className="text-[10px] font-black uppercase tracking-wider text-text-secondary">Matchup Probability</p>
             <h3 className="mt-1 text-base font-black leading-tight text-text-primary">
               {market.awayAbbrev} at {market.homeAbbrev}
             </h3>
@@ -50,43 +61,80 @@ function MarketCard({ market }: { market: MatchupMarket }) {
       </div>
 
       <div className="space-y-4 p-4">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <div className="grid grid-cols-[1fr_auto] items-start gap-3">
           <div className="min-w-0">
-            <p className={`truncate text-sm font-black ${homeLeads ? 'text-accent-green' : 'text-text-primary'}`}>
-              {market.homeName}
-            </p>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Home</p>
-          </div>
-          <div className="text-center">
-            <p className="text-3xl font-black tracking-tight text-text-primary">{formatPct(homePct)}</p>
+            <p className="text-[10px] font-black uppercase tracking-wider text-text-secondary">Projected Edge</p>
+            <p className="mt-1 truncate text-lg font-black text-text-primary">{leaderName}</p>
             <p className="text-[10px] font-black uppercase tracking-wider text-accent-orange">
-              {market.projectedWinner}
+              {leaderAbbrev} leads by {Math.abs(Math.round((homePct - awayPct) * 100))} pts
             </p>
           </div>
-          <div className="min-w-0 text-right">
-            <p className={`truncate text-sm font-black ${!homeLeads ? 'text-accent-green' : 'text-text-primary'}`}>
-              {market.awayName}
-            </p>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Away {formatPct(awayPct)}</p>
+          <div className="text-right">
+            <p className="text-4xl font-black tracking-tight text-text-primary">{formatPct(leaderPct)}</p>
+            <p className="text-[10px] font-black uppercase tracking-wider text-text-secondary">Win Probability</p>
           </div>
         </div>
 
-        <div className="h-3 overflow-hidden rounded-full bg-page-bg">
-          <div
-            className="h-full rounded-full bg-accent-green transition-all"
-            style={{ width: `${Math.round(homePct * 100)}%` }}
-          />
+        <div className="grid grid-cols-2 gap-2">
+          <div className={`rounded-lg border px-3 py-2 ${homeLeads ? 'border-accent-green bg-accent-green/10' : 'border-border-warm bg-page-bg'}`}>
+            <p className="truncate text-sm font-black text-text-primary">{market.homeAbbrev}</p>
+            <p className="font-mono text-2xl font-black text-text-primary">{formatPct(homePct)}</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Home</p>
+          </div>
+          <div className={`rounded-lg border px-3 py-2 text-right ${!homeLeads ? 'border-accent-orange bg-accent-orange/10' : 'border-border-warm bg-page-bg'}`}>
+            <p className="truncate text-sm font-black text-text-primary">{market.awayAbbrev}</p>
+            <p className="font-mono text-2xl font-black text-text-primary">{formatPct(awayPct)}</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Away</p>
+          </div>
         </div>
 
         <div className="rounded-lg border border-border-warm/70 bg-card-bg-alt p-3">
-          <svg viewBox="0 0 240 64" className="h-16 w-full" role="img" aria-label="Probability movement">
-            <line x1="0" y1="32" x2="240" y2="32" stroke="#DCD7D0" strokeDasharray="4 4" />
-            <path d={sparklinePath(market.points, 'away')} fill="none" stroke="#5D6D7E" strokeWidth="3" opacity="0.5" />
-            <path d={sparklinePath(market.points, 'home')} fill="none" stroke="#2E7D32" strokeWidth="4" strokeLinecap="round" />
-          </svg>
-          <div className="mt-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-text-secondary">
-            <span>Open {formatPct(market.priorHomeProb)}</span>
+          <div className="mb-2 flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider text-text-secondary">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-accent-green" />{market.homeAbbrev}</span>
+              <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-accent-orange" />{market.awayAbbrev}</span>
+            </div>
             <span>{latestPoint?.label ?? 'Today'}</span>
+          </div>
+          <div className="grid grid-cols-[32px_1fr] gap-2">
+            <div className="relative h-[140px]">
+              {yTicks.map((tick) => (
+                <span
+                  key={tick}
+                  className="absolute right-0 translate-y-1/2 font-mono text-[9px] font-bold text-text-secondary"
+                  style={{ bottom: `${tick * 100}%` }}
+                >
+                  {Math.round(tick * 100)}%
+                </span>
+              ))}
+            </div>
+            <div>
+              <svg viewBox={`0 0 ${chartWidth} ${chartHeight}`} className="h-[140px] w-full" role="img" aria-label="Matchup probability by day" preserveAspectRatio="none">
+                {yTicks.map((tick) => {
+                  const y = chartHeight - tick * chartHeight
+                  return <line key={tick} x1="0" y1={y} x2={chartWidth} y2={y} stroke="#DCD7D0" strokeDasharray="3 5" />
+                })}
+                <path d={probabilityPath(market.points, 'away')} fill="none" stroke="#E8712B" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                <path d={probabilityPath(market.points, 'home')} fill="none" stroke="#2E7D32" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                {latestPoint && (
+                  <>
+                    <circle cx={latestX} cy={chartHeight - latestPoint.homeProb * chartHeight} r="4" fill="#2E7D32" />
+                    <circle cx={latestX} cy={chartHeight - latestPoint.awayProb * chartHeight} r="4" fill="#E8712B" />
+                  </>
+                )}
+              </svg>
+              <div className="mt-2 flex justify-between gap-2 font-mono text-[9px] font-bold text-text-secondary">
+                {xAxisPoints.map((point) => (
+                  <span key={point.date} className="min-w-0 truncate">
+                    D{point.dayNumber}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-text-secondary">
+            <span>Start {formatPct(market.priorHomeProb)} {market.homeAbbrev}</span>
+            <span>{market.points.length} days tracked</span>
           </div>
         </div>
       </div>
@@ -202,12 +250,12 @@ export default async function DashboardPage() {
         <section>
           <div className="mb-3 flex items-end justify-between gap-3 px-1">
             <div>
-              <h2 className="m-0 text-label-caps uppercase tracking-wider text-text-secondary">Matchup Market</h2>
+              <h2 className="m-0 text-label-caps uppercase tracking-wider text-text-secondary">Matchup Probability</h2>
             </div>
           </div>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {insights.marketMatchups.map((market) => (
-              <MarketCard key={`${market.homeTeam}-${market.awayTeam}`} market={market} />
+              <ProbabilityCard key={`${market.homeTeam}-${market.awayTeam}`} market={market} />
             ))}
           </div>
         </section>
