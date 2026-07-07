@@ -97,6 +97,22 @@ export type MatchupMarket = {
   points: MarketPoint[]
 }
 
+export type WeeklyCategoryChart = {
+  category: MatchupCategoryKey
+  label: string
+  lowerIsBetter: boolean
+  mean: number
+  max: number
+  values: Array<{
+    team: string
+    name: string
+    abbrev: string
+    value: number
+    display: string
+    betterThanMean: boolean
+  }>
+}
+
 export type DashboardInsights = {
   week: number
   weekLabel: string
@@ -105,6 +121,7 @@ export type DashboardInsights = {
   completedDays: number
   weeklyForm: TeamWeeklyForm[]
   marketMatchups: MatchupMarket[]
+  categoryCharts: WeeklyCategoryChart[]
 }
 
 function normalizeKey(value: string | null | undefined): string {
@@ -299,6 +316,57 @@ function categoryValue(
   }
 }
 
+const LOWER_IS_BETTER = new Set<MatchupCategoryKey>(['ERA', 'WHIP'])
+
+function formatCategoryValue(category: MatchupCategoryKey, value: number): string {
+  if (category === 'OPS' || category === 'WHIP') return value.toFixed(3)
+  if (category === 'ERA' || category === 'K/9') return value.toFixed(2)
+  return String(Math.round(value))
+}
+
+function buildWeeklyCategoryCharts(
+  aggregates: Map<string, { aggregate: WeeklyTeamAggregate; ipOuts: number }>,
+  teams: Record<string, TeamInfo>,
+  standings: TeamStanding[],
+): WeeklyCategoryChart[] {
+  return MATCHUP_CATEGORY_ORDER.map((category) => {
+    const lowerIsBetter = LOWER_IS_BETTER.has(category)
+    const values = standings
+      .map((standing) => {
+        const row = aggregates.get(standing.team)
+        const value = categoryValue(row?.aggregate, category)
+        if (value == null || !Number.isFinite(value) || (lowerIsBetter && row?.ipOuts === 0)) return null
+        const label = teamLabel(standing.team, teams)
+        return {
+          team: standing.team,
+          name: label.name,
+          abbrev: label.abbrev,
+          value,
+        }
+      })
+      .filter((row): row is NonNullable<typeof row> => row !== null)
+
+    const mean = values.length > 0 ? values.reduce((sum, row) => sum + row.value, 0) / values.length : 0
+    const max = values.length > 0 ? Math.max(...values.map((row) => row.value), 0) : 0
+    const sorted = values
+      .sort((a, b) => (lowerIsBetter ? a.value - b.value : b.value - a.value))
+      .map((row) => ({
+        ...row,
+        display: formatCategoryValue(category, row.value),
+        betterThanMean: lowerIsBetter ? row.value < mean : row.value > mean,
+      }))
+
+    return {
+      category,
+      label: category,
+      lowerIsBetter,
+      mean: round(mean, category === 'OPS' || category === 'WHIP' ? 3 : 2),
+      max: round(max, category === 'OPS' || category === 'WHIP' ? 3 : 2),
+      values: sorted,
+    }
+  })
+}
+
 function scoreAtPoint(
   matchup: Matchup,
   aggregates: Map<string, { aggregate: WeeklyTeamAggregate; ipOuts: number }>,
@@ -486,6 +554,9 @@ const getDashboardInsightsCached = unstable_cache(
       }
     }
 
+    const latestActiveBatting = activeRowsThroughDate(battingRows, activeSet, asOfDate)
+    const latestActivePitching = activeRowsThroughDate(pitchingRows, activeSet, asOfDate)
+    const latestAggregates = aggregateTeamStats(latestActiveBatting, latestActivePitching, teams)
     const currentMatchups = matchups.filter((matchup) => matchup.week === activeWeek)
     const marketMatchups = currentMatchups.map((matchup) => {
       const priorHomeProb = standingPrior(matchup.home_team, matchup.away_team, standings)
@@ -541,9 +612,10 @@ const getDashboardInsightsCached = unstable_cache(
       completedDays: visibleDates.length,
       weeklyForm: buildWeeklyForm(matchups, teams, standings, activeWeek),
       marketMatchups,
+      categoryCharts: buildWeeklyCategoryCharts(latestAggregates, teams, standings),
     }
   },
-  ['dashboard-insights-v2-active-week', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
+  ['dashboard-insights-v3-category-charts', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
   { revalidate: 300, tags: [WAREHOUSE_CACHE_TAG] },
 )
 

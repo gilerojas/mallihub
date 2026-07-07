@@ -1,7 +1,12 @@
 import React from 'react'
 import Link from 'next/link'
 
-import { getDashboardInsights, type MatchupMarket, type TeamWeeklyForm } from '@/lib/server/dashboard-insights'
+import {
+  getDashboardInsights,
+  type MatchupMarket,
+  type TeamWeeklyForm,
+  type WeeklyCategoryChart,
+} from '@/lib/server/dashboard-insights'
 import { getLeagueMeta, getSnapshotMatchups, getStandings, getTeams } from '@/lib/server/league'
 import { getTopPerformers } from '@/lib/server/leaderboards'
 import { computeStreaksFromMatchups, pickHottestWinStreak } from '@/lib/server/streaks'
@@ -183,6 +188,54 @@ function TeamFormCard({ form }: { form: TeamWeeklyForm }) {
   )
 }
 
+function WeeklyCategoryChartCard({ chart }: { chart: WeeklyCategoryChart }) {
+  const hasValues = chart.values.length > 0 && chart.max > 0
+  const shownValues = chart.values.slice(0, 8)
+
+  return (
+    <article className="rounded-lg border border-border-warm bg-card-bg-alt p-3 shadow-sm">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div>
+          <h3 className="m-0 text-lg font-black leading-none text-text-primary">{chart.label}</h3>
+          <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-text-secondary">
+            {chart.lowerIsBetter ? 'Lower is better' : 'Higher is better'}
+          </p>
+        </div>
+        <div className="rounded-md bg-page-bg px-2 py-1 text-right">
+          <p className="text-[9px] font-black uppercase tracking-wider text-text-secondary">Mean</p>
+          <p className="font-mono text-xs font-black text-text-primary">
+            {hasValues ? chart.mean : '--'}
+          </p>
+        </div>
+      </div>
+
+      {hasValues ? (
+        <div className="space-y-2">
+          {shownValues.map((row) => {
+            const width = Math.max(8, Math.min(100, (row.value / chart.max) * 100))
+            const tone = row.betterThanMean ? 'bg-accent-green' : 'bg-accent-orange'
+            return (
+              <div key={`${chart.category}-${row.team}`} className="grid grid-cols-[42px_1fr_42px] items-center gap-2">
+                <span className="truncate font-mono text-[10px] font-black text-text-secondary">{row.abbrev}</span>
+                <div className="h-3 overflow-hidden rounded-sm bg-page-bg">
+                  <div className={`h-full rounded-sm ${tone}`} style={{ width: `${width}%` }} />
+                </div>
+                <span className="text-right font-mono text-[10px] font-black text-text-primary">{row.display}</span>
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <div className="flex min-h-[108px] items-center justify-center rounded-md border border-dashed border-border-warm bg-page-bg px-3 text-center">
+          <p className="max-w-[22ch] text-xs font-bold leading-snug text-text-secondary">
+            Waiting for active Week {chart.category === 'ERA' || chart.category === 'WHIP' ? 'pitching' : 'stat'} rows
+          </p>
+        </div>
+      )}
+    </article>
+  )
+}
+
 export default async function DashboardPage() {
   const [standings, meta, teams, snapshotMatchups, insights] = await Promise.all([
     getStandings(),
@@ -277,6 +330,22 @@ export default async function DashboardPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {insights.weeklyForm.slice(0, 9).map((form) => (
               <TeamFormCard key={form.team} form={form} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {insights && insights.categoryCharts.length > 0 && (
+        <section>
+          <div className="mb-3 flex items-end justify-between gap-3 px-1">
+            <div>
+              <h2 className="m-0 text-label-caps uppercase tracking-wider text-text-secondary">Weekly Category Graphs</h2>
+            </div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-accent-orange">Carousel style</span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {insights.categoryCharts.map((chart) => (
+              <WeeklyCategoryChartCard key={chart.category} chart={chart} />
             ))}
           </div>
         </section>
