@@ -46,7 +46,6 @@ function ProbabilityCard({ market }: { market: MatchupMarket }) {
   const awayPct = 1 - homePct
   const homeLeads = homePct >= awayPct
   const latestPoint = market.points[market.points.length - 1]
-  const latestX = latestPoint ? probabilityX(latestPoint, market.totalDays) : CHART_START_X
   const xAxisPoints = market.points
   const leaderName = homeLeads ? market.homeName : market.awayName
   const leaderAbbrev = homeLeads ? market.homeAbbrev : market.awayAbbrev
@@ -127,26 +126,36 @@ function ProbabilityCard({ market }: { market: MatchupMarket }) {
                   })}
                   <path d={probabilityPath(market.points, 'away', market.totalDays)} fill="none" stroke="#E8712B" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
                   <path d={probabilityPath(market.points, 'home', market.totalDays)} fill="none" stroke="#2E7D32" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-                  {latestPoint && (
-                    <>
-                      <circle cx={latestX} cy={CHART_HEIGHT - latestPoint.homeProb * CHART_HEIGHT} r="4" fill="#2E7D32" />
-                      <circle cx={latestX} cy={CHART_HEIGHT - latestPoint.awayProb * CHART_HEIGHT} r="4" fill="#E8712B" />
-                    </>
-                  )}
+                  {market.points.map((point) => {
+                    const x = probabilityX(point, market.totalDays)
+                    const isLatest = point.date === latestPoint?.date
+                    return (
+                      <React.Fragment key={`dots-${point.date}`}>
+                        <circle cx={x} cy={CHART_HEIGHT - point.homeProb * CHART_HEIGHT} r={isLatest ? '4' : '3'} fill="#2E7D32" />
+                        <circle cx={x} cy={CHART_HEIGHT - point.awayProb * CHART_HEIGHT} r={isLatest ? '4' : '3'} fill="#E8712B" />
+                      </React.Fragment>
+                    )
+                  })}
                 </svg>
                 <div className="absolute inset-0">
-                  {market.points.map((point) => {
+                  {market.points.flatMap((point) => {
                     const xPct = (probabilityX(point, market.totalDays) / CHART_WIDTH) * 100
                     const tooltipLeft = xPct > 78 ? 'right-0 translate-x-0' : xPct < 22 ? 'left-0 -translate-x-0' : 'left-1/2 -translate-x-1/2'
-                    return (
+                    const tooltipVertical = Math.min(point.homeProb, point.awayProb) < 0.22 ? 'bottom-6' : 'top-6'
+                    const pointTargets = [
+                      { side: 'home', probability: point.homeProb, color: 'bg-accent-green' },
+                      { side: 'away', probability: point.awayProb, color: 'bg-accent-orange' },
+                    ]
+                    return pointTargets.map((target) => (
                       <button
-                        key={point.date}
+                        key={`${point.date}-${target.side}`}
                         type="button"
-                        className="group absolute top-0 h-full w-10 -translate-x-1/2 cursor-crosshair rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-accent-orange/70"
-                        style={{ left: `${xPct}%` }}
+                        className="group absolute h-7 w-7 -translate-x-1/2 -translate-y-1/2 cursor-crosshair rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent-orange/70"
+                        style={{ left: `${xPct}%`, top: `${(1 - target.probability) * 100}%` }}
                         aria-label={`Day ${point.dayNumber}: ${market.homeAbbrev} ${formatPct(point.homeProb)}, ${market.awayAbbrev} ${formatPct(point.awayProb)}, score ${point.score}`}
                       >
-                        <span className={`pointer-events-none absolute top-2 z-10 hidden min-w-[132px] rounded-md border border-border-warm bg-card-bg px-3 py-2 text-left shadow-lg group-hover:block group-focus-visible:block ${tooltipLeft}`}>
+                        <span className={`pointer-events-none absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${target.color} opacity-0 ring-4 ring-white/70 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100`} />
+                        <span className={`pointer-events-none absolute z-10 hidden min-w-[132px] rounded-md border border-border-warm bg-card-bg px-3 py-2 text-left shadow-lg group-hover:block group-focus-visible:block ${tooltipVertical} ${tooltipLeft}`}>
                           <span className="block text-[10px] font-black uppercase tracking-wider text-text-secondary">
                             D{point.dayNumber} · {point.label}
                           </span>
@@ -161,7 +170,7 @@ function ProbabilityCard({ market }: { market: MatchupMarket }) {
                           <span className="mt-1 block text-[10px] font-bold uppercase tracking-wider text-text-secondary">Score {point.score}</span>
                         </span>
                       </button>
-                    )
+                    ))
                   })}
                 </div>
               </div>
