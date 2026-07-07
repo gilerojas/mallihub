@@ -140,28 +140,19 @@ function ProbabilityCard({ market }: { market: MatchupMarket }) {
                 <div className="absolute inset-0">
                   {market.points.map((point) => {
                     const xPct = (probabilityX(point, market.totalDays) / CHART_WIDTH) * 100
-                    const tooltipX = xPct > 78 ? '-translate-x-full' : xPct < 22 ? 'translate-x-0' : '-translate-x-1/2'
-                    const tooltipVertical = Math.min(point.homeProb, point.awayProb) < 0.22 ? 'bottom-6' : 'top-6'
-                    const pointTargets = [
-                      { side: 'home', probability: point.homeProb, color: 'bg-accent-green' },
-                      { side: 'away', probability: point.awayProb, color: 'bg-accent-orange' },
-                    ]
+                    const tooltipX = xPct > 78 ? 'right-0' : xPct < 22 ? 'left-0' : 'left-1/2 -translate-x-1/2'
+                    const tooltipVertical = Math.min(point.homeProb, point.awayProb) < 0.22 ? 'bottom-2' : 'top-2'
                     return (
-                      <div key={point.date} className="group pointer-events-none absolute inset-0 focus-within:z-20 hover:z-20">
-                        {pointTargets.map((target) => (
-                          <button
-                            key={`${point.date}-${target.side}`}
-                            type="button"
-                            className="pointer-events-auto absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-crosshair rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent-orange/70"
-                            style={{ left: `${xPct}%`, top: `${(1 - target.probability) * 100}%` }}
-                            aria-label={`Day ${point.dayNumber}: ${market.homeAbbrev} ${formatPct(point.homeProb)}, ${market.awayAbbrev} ${formatPct(point.awayProb)}, score ${point.score}`}
-                          >
-                            <span className={`pointer-events-none absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${target.color} opacity-0 ring-4 ring-white/70 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100`} />
-                          </button>
-                        ))}
+                      <button
+                        key={point.date}
+                        type="button"
+                        className="group/day absolute inset-y-0 z-0 w-9 -translate-x-1/2 cursor-crosshair rounded-sm outline-none hover:z-30 focus-visible:z-30 focus-visible:ring-2 focus-visible:ring-accent-orange/70"
+                        style={{ left: `${xPct}%` }}
+                        aria-label={`Day ${point.dayNumber}: ${market.homeAbbrev} ${formatPct(point.homeProb)}, ${market.awayAbbrev} ${formatPct(point.awayProb)}, score ${point.score}`}
+                      >
+                        <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-accent-orange/0 transition-colors group-hover/day:bg-accent-orange/30 group-focus-visible/day:bg-accent-orange/30" />
                         <span
-                          className={`pointer-events-none absolute z-10 hidden min-w-[132px] rounded-md border border-border-warm bg-card-bg px-3 py-2 text-left shadow-lg group-hover:block group-focus-within:block ${tooltipVertical} ${tooltipX}`}
-                          style={{ left: `${xPct}%` }}
+                          className={`pointer-events-none absolute z-10 hidden min-w-[132px] rounded-md border border-border-warm bg-card-bg px-3 py-2 text-left shadow-lg group-hover/day:block group-focus-visible/day:block ${tooltipVertical} ${tooltipX}`}
                         >
                           <span className="block text-[10px] font-black uppercase tracking-wider text-text-secondary">
                             D{point.dayNumber} · {point.label}
@@ -176,7 +167,7 @@ function ProbabilityCard({ market }: { market: MatchupMarket }) {
                           </span>
                           <span className="mt-1 block text-[10px] font-bold uppercase tracking-wider text-text-secondary">Score {point.score}</span>
                         </span>
-                      </div>
+                      </button>
                     )
                   })}
                 </div>
@@ -344,10 +335,10 @@ function CollapsibleSection({
   children: React.ReactNode
 }) {
   return (
-    <details open className="group">
+    <details open className="group/collapse">
       <summary className="mb-3 flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-1 py-2 transition-colors hover:bg-card-bg-alt [&::-webkit-details-marker]:hidden">
         <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-lg text-text-secondary transition-transform group-open:rotate-90">chevron_right</span>
+          <span className="material-symbols-outlined text-lg text-text-secondary transition-transform group-open/collapse:rotate-90">chevron_right</span>
           <h2 className="m-0 text-xl font-black tracking-tight text-text-primary md:text-2xl">{title}</h2>
         </div>
         {aside}
