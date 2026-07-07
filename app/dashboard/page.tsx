@@ -6,7 +6,6 @@ import {
   type MatchupMarket,
   type TeamWeeklyForm,
   type WeeklyCategoryChart,
-  type WeeklyTeamLeaderboardRow,
 } from '@/lib/server/dashboard-insights'
 import { getCurrentMatchupWeek } from '@/lib/matchupDates'
 import { getLeagueMeta, getMatchupWeeksSorted, getSnapshotMatchups, getStandings, getTeams } from '@/lib/server/league'
@@ -239,54 +238,6 @@ function WeeklyCategoryChartCard({ chart }: { chart: WeeklyCategoryChart }) {
   )
 }
 
-function TeamLeaderboardCard({ rows }: { rows: WeeklyTeamLeaderboardRow[] }) {
-  const topRows = rows.slice(0, 8)
-
-  return (
-    <article className="card p-0 overflow-hidden">
-      <div className="border-b border-border-warm bg-card-bg-alt px-4 py-3">
-        <p className="text-[10px] font-black uppercase tracking-wider text-text-secondary">Cumulative Team Stats</p>
-        <h3 className="mt-1 text-lg font-black text-text-primary">Weekly Team Leaderboard</h3>
-      </div>
-      <div className="overflow-x-auto hide-scrollbar">
-        <table className="data-table">
-          <thead>
-            <tr className="bg-card-bg-alt">
-              <th className="text-center w-12 !px-2">RK</th>
-              <th className="min-w-[150px]">TEAM</th>
-              <th className="text-center">SCORE</th>
-              <th className="text-center">1ST</th>
-              <th className="text-center">TOP 3</th>
-              <th className="min-w-[120px]">BEST CATS</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border-warm/50 bg-card-bg-alt">
-            {topRows.map((row, index) => (
-              <tr key={row.team}>
-                <td className="text-center !px-2">
-                  <span className={`rank-pill ${index === 0 ? 'rank-pill-first' : index < 3 ? 'rank-pill-playoff' : 'rank-pill-default'}`}>
-                    {index + 1}
-                  </span>
-                </td>
-                <td>
-                  <div className="font-bold text-text-primary">{row.name}</div>
-                  <div className="text-[10px] font-bold text-text-secondary">{row.abbrev}</div>
-                </td>
-                <td className="text-center font-mono font-black text-text-primary">{row.score}</td>
-                <td className="text-center font-mono font-black text-accent-green">{row.categoriesLed}</td>
-                <td className="text-center font-mono font-black text-text-primary">{row.topThree}</td>
-                <td className="text-xs font-bold text-text-secondary">
-                  {row.bestCategories.length > 0 ? row.bestCategories.slice(0, 4).join(', ') : '--'}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </article>
-  )
-}
-
 function AwardCard({
   label,
   title,
@@ -307,6 +258,32 @@ function AwardCard({
         <span className="text-right text-xs font-bold text-text-secondary">{meta}</span>
       </div>
     </article>
+  )
+}
+
+function MalliscoreInfo() {
+  return (
+    <details className="relative">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-md border border-border-warm bg-card-bg-alt px-3 py-2 text-[10px] font-black uppercase tracking-wider text-text-primary shadow-sm transition-colors hover:bg-page-bg [&::-webkit-details-marker]:hidden">
+        <span className="material-symbols-outlined text-sm text-accent-orange">info</span>
+        How MVP scores work
+      </summary>
+      <div className="absolute right-0 z-20 mt-2 w-[min(92vw,430px)] rounded-lg border border-border-warm bg-card-bg p-4 text-sm leading-relaxed text-text-secondary shadow-xl">
+        <h3 className="m-0 text-base font-black text-text-primary">Malliscore logic</h3>
+        <p className="mt-2">
+          The score compares each qualified player against the same weekly player pool using z-scores. A positive score means the player was above the weekly field after category weights.
+        </p>
+        <p className="mt-3">
+          <strong className="text-text-primary">Batters:</strong> minimum 12 PA. H, R, HR, TB, RBI, SB, and OPS are scored. HR, SB, and OPS get a small boost because they are more impact-heavy.
+        </p>
+        <p className="mt-3">
+          <strong className="text-text-primary">Pitchers:</strong> minimum 4 IP. K, QS, W, K/9, and SVHD add points. ERA and WHIP subtract their z-score, so lower ERA/WHIP improves the total.
+        </p>
+        <p className="mt-3 font-mono text-xs text-text-primary">
+          Score = weighted sum of category z-scores.
+        </p>
+      </div>
+    </details>
   )
 }
 
@@ -447,6 +424,9 @@ export default async function DashboardPage({
           title="Weekly Category Graphs"
           aside={<span className="text-[10px] font-bold uppercase tracking-wider text-accent-orange">Carousel style</span>}
         >
+          <div className="mb-3 flex justify-end">
+            <MalliscoreInfo />
+          </div>
           <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
             <AwardCard
               label="Category King"
@@ -467,11 +447,6 @@ export default async function DashboardPage({
               meta={topPitcher?.team ?? 'No pitcher data'}
             />
           </div>
-          {insights.teamLeaderboard.length > 0 && (
-            <div className="mb-4">
-              <TeamLeaderboardCard rows={insights.teamLeaderboard} />
-            </div>
-          )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {insights.categoryCharts.map((chart) => (
               <WeeklyCategoryChartCard key={chart.category} chart={chart} />
