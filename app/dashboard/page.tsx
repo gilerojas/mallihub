@@ -119,20 +119,52 @@ function ProbabilityCard({ market }: { market: MatchupMarket }) {
               ))}
             </div>
             <div>
-              <svg viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} className="h-[140px] w-full" role="img" aria-label="Matchup probability by day" preserveAspectRatio="none">
-                {yTicks.map((tick) => {
-                  const y = CHART_HEIGHT - tick * CHART_HEIGHT
-                  return <line key={tick} x1="0" y1={y} x2={CHART_WIDTH} y2={y} stroke="#DCD7D0" strokeDasharray="3 5" />
-                })}
-                <path d={probabilityPath(market.points, 'away', market.totalDays)} fill="none" stroke="#E8712B" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-                <path d={probabilityPath(market.points, 'home', market.totalDays)} fill="none" stroke="#2E7D32" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-                {latestPoint && (
-                  <>
-                    <circle cx={latestX} cy={CHART_HEIGHT - latestPoint.homeProb * CHART_HEIGHT} r="4" fill="#2E7D32" />
-                    <circle cx={latestX} cy={CHART_HEIGHT - latestPoint.awayProb * CHART_HEIGHT} r="4" fill="#E8712B" />
-                  </>
-                )}
-              </svg>
+              <div className="relative h-[140px]">
+                <svg viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} className="absolute inset-0 h-full w-full" role="img" aria-label="Matchup probability by day" preserveAspectRatio="none">
+                  {yTicks.map((tick) => {
+                    const y = CHART_HEIGHT - tick * CHART_HEIGHT
+                    return <line key={tick} x1="0" y1={y} x2={CHART_WIDTH} y2={y} stroke="#DCD7D0" strokeDasharray="3 5" />
+                  })}
+                  <path d={probabilityPath(market.points, 'away', market.totalDays)} fill="none" stroke="#E8712B" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                  <path d={probabilityPath(market.points, 'home', market.totalDays)} fill="none" stroke="#2E7D32" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                  {latestPoint && (
+                    <>
+                      <circle cx={latestX} cy={CHART_HEIGHT - latestPoint.homeProb * CHART_HEIGHT} r="4" fill="#2E7D32" />
+                      <circle cx={latestX} cy={CHART_HEIGHT - latestPoint.awayProb * CHART_HEIGHT} r="4" fill="#E8712B" />
+                    </>
+                  )}
+                </svg>
+                <div className="absolute inset-0">
+                  {market.points.map((point) => {
+                    const xPct = (probabilityX(point, market.totalDays) / CHART_WIDTH) * 100
+                    const tooltipLeft = xPct > 78 ? 'right-0 translate-x-0' : xPct < 22 ? 'left-0 -translate-x-0' : 'left-1/2 -translate-x-1/2'
+                    return (
+                      <button
+                        key={point.date}
+                        type="button"
+                        className="group absolute top-0 h-full w-10 -translate-x-1/2 cursor-crosshair rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-accent-orange/70"
+                        style={{ left: `${xPct}%` }}
+                        aria-label={`Day ${point.dayNumber}: ${market.homeAbbrev} ${formatPct(point.homeProb)}, ${market.awayAbbrev} ${formatPct(point.awayProb)}, score ${point.score}`}
+                      >
+                        <span className={`pointer-events-none absolute top-2 z-10 hidden min-w-[132px] rounded-md border border-border-warm bg-card-bg px-3 py-2 text-left shadow-lg group-hover:block group-focus-visible:block ${tooltipLeft}`}>
+                          <span className="block text-[10px] font-black uppercase tracking-wider text-text-secondary">
+                            D{point.dayNumber} · {point.label}
+                          </span>
+                          <span className="mt-1 flex items-center justify-between gap-3 font-mono text-xs font-black text-text-primary">
+                            <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-accent-green" />{market.homeAbbrev}</span>
+                            <span>{formatPct(point.homeProb)}</span>
+                          </span>
+                          <span className="mt-1 flex items-center justify-between gap-3 font-mono text-xs font-black text-text-primary">
+                            <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-accent-orange" />{market.awayAbbrev}</span>
+                            <span>{formatPct(point.awayProb)}</span>
+                          </span>
+                          <span className="mt-1 block text-[10px] font-bold uppercase tracking-wider text-text-secondary">Score {point.score}</span>
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
               <div className="relative mt-2 h-3 font-mono text-[9px] font-bold text-text-secondary">
                 {xAxisPoints.map((point) => (
                   <span
