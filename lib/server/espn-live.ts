@@ -17,6 +17,16 @@ type EspnScheduleMatchup = {
   away?: { teamId?: number; cumulativeScore?: EspnCumulativeScore }
 }
 
+type EspnTeam = {
+  id: number
+  abbrev?: string
+}
+
+type EspnLeaguePayload = {
+  schedule?: EspnScheduleMatchup[]
+  teams?: EspnTeam[]
+}
+
 function stripEnv(value: string | undefined): string | undefined {
   const trimmed = value?.trim()
   if (!trimmed) return undefined
@@ -52,13 +62,14 @@ export function scoreFromEspnCumulative(
   return `${homeWins}-${awayWins}-${ties}`
 }
 
-async function fetchEspnMatchupSchedule(week: number): Promise<EspnScheduleMatchup[]> {
+async function fetchEspnWeekPayload(week: number): Promise<EspnLeaguePayload> {
   const config = leagueConfig()
-  if (!config) return []
+  if (!config) return {}
 
   const url = new URL(`${ESPN_BASE}/seasons/${config.year}/segments/0/leagues/${config.leagueId}`)
   url.searchParams.append('view', 'mMatchup')
   url.searchParams.append('view', 'mMatchupScore')
+  url.searchParams.append('view', 'mTeam')
   url.searchParams.set('mMatchupPeriodId', String(week))
 
   const headers: HeadersInit = { Accept: 'application/json' }
@@ -76,33 +87,55 @@ async function fetchEspnMatchupSchedule(week: number): Promise<EspnScheduleMatch
     throw new Error(`ESPN mMatchup failed (${response.status})`)
   }
 
-  const data = (await response.json()) as { schedule?: EspnScheduleMatchup[] }
-  return (data.schedule ?? []).filter((row) => row.matchupPeriodId === week)
+  return (await response.json()) as EspnLeaguePayload
+}
+
+function abbrevByTeamId(teams: EspnTeam[] | undefined): Map<number, string> {
+  const out = new Map<number, string>()
+  for (const team of teams ?? []) {
+    const abbrev = team.abbrev?.trim()
+    if (abbrev) out.set(team.id, abbrev)
+  }
+  return out
 }
 
 const getLiveEspnMatchupScoresCached = unstable_cache(
   async (week: number): Promise<Record<string, string>> => {
     try {
-      const schedule = await fetchEspnMatchupSchedule(week)
+      const data = await fetchEspnWeekPayload(week)
+      const abbrevMap = abbrevByTeamId(data.teams)
+      const schedule = (data.schedule ?? []).filter((row) => row.matchupPeriodId === week)
       const out: Record<string, string> = {}
+
       for (const row of schedule) {
         const homeTeamId = row.home?.teamId
         const awayTeamId = row.away?.teamId
         if (homeTeamId == null || awayTeamId == null) continue
+
         const score = scoreFromEspnCumulative(row.home?.cumulativeScore, row.away?.cumulativeScore)
         if (!score) continue
-        out[matchupKey(String(homeTeamId), String(awayTeamId))] = score
+
+        const homeId = String(homeTeamId)
+        const awayId = String(awayTeamId)
+        out[matchupKey(homeId, awayId)] = score
+
+        const homeAbbrev = abbrevMap.get(homeTeamId)
+        const awayAbbrev = abbrevMap.get(awayTeamId)
+        if (homeAbbrev && awayAbbrev) {
+          out[matchupKey(homeAbbrev, awayAbbrev)] = score
+        }
       }
+
       return out
     } catch {
       return {}
     }
   },
-  ['espn-live-matchup-scores', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
+  ['espn-live-matchup-scores-v2', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
   { revalidate: 120 },
 )
 
-/** Live headline scores keyed by `homeTeamId|awayTeamId` (ESPN team ids as strings). */
+/** Live headline scores keyed by `home|away` using ESPN team id and/or team abbrev. */
 export async function getLiveEspnMatchupScores(week: number): Promise<Map<string, string>> {
   const rows = await getLiveEspnMatchupScoresCached(week)
   return new Map(Object.entries(rows))

@@ -709,7 +709,7 @@ const getDashboardInsightsCached = unstable_cache(
         latestScore:
           liveHeadlineScore?.score ??
           scoreFromEspnMatchup(matchup)?.score ??
-          latest.score,
+          'TBD',
         projectedWinner: latest.homeProb >= 0.5 ? homeLabel.abbrev : awayLabel.abbrev,
         totalDays: allDates.length,
         points,
@@ -728,7 +728,7 @@ const getDashboardInsightsCached = unstable_cache(
       teamLeaderboard: buildWeeklyTeamLeaderboard(categoryCharts, teams, standings),
     }
   },
-  ['dashboard-insights-v8-espn-api-live-score', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
+  ['dashboard-insights-v9-espn-abbrev-live-score', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
   { revalidate: 300, tags: [WAREHOUSE_CACHE_TAG] },
 )
 
