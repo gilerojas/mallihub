@@ -406,9 +406,7 @@ export default async function DashboardPage({
   const selectedWeek = Number.isFinite(fromParam) ? fromParam : defaultWeek
   const insights = await getDashboardInsights(selectedWeek)
   const displayWeek = insights?.week ?? selectedWeek
-  const [topPerformers, seasonTopPerformers] = meta
-    ? await Promise.all([getTopPerformers(displayWeek), getSeasonTopPerformers(displayWeek)])
-    : [null, null]
+  const topPerformers = meta ? await getTopPerformers(displayWeek) : null
   
   const PLAYOFF_SPOTS = 7
 
@@ -442,25 +440,8 @@ export default async function DashboardPage({
   const hottest = pickHottestWinStreak(standings, streaks)
   const hasHotStreak = hottest !== null
   
-  const weekIsOngoing = isMatchupWeekOngoing(displayWeek)
-  const weekTopBatter = topPerformers?.batters?.malliscore?.[0]
-  const weekTopPitcher = topPerformers?.pitchers?.malliscore?.[0]
-  const seasonTopBatter = seasonTopPerformers?.batters?.malliscore?.[0]
-  const seasonTopPitcher = seasonTopPerformers?.pitchers?.malliscore?.[0]
-  const weekMvpBatterMeta = weekTopBatter
-    ? weekIsOngoing && insights
-      ? `${weekTopBatter.team} · Day ${insights.completedDays} so far`
-      : weekTopBatter.team
-    : weekIsOngoing
-      ? 'No batter data yet'
-      : 'No batter data'
-  const weekMvpPitcherMeta = weekTopPitcher
-    ? weekIsOngoing && insights
-      ? `${weekTopPitcher.team} · Day ${insights.completedDays} so far`
-      : weekTopPitcher.team
-    : weekIsOngoing
-      ? 'No pitcher data yet'
-      : 'No pitcher data'
+  const topBatter = topPerformers?.batters?.malliscore?.[0]
+  const topPitcher = topPerformers?.pitchers?.malliscore?.[0]
   const isOngoingWeek = isMatchupWeekOngoing(displayWeek)
   const completedDays = insights?.completedDays
   const batterAward = mvpAwardCopy('batter', isOngoingWeek, topBatter, completedDays)
