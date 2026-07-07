@@ -11,16 +11,23 @@ function formatPct(value: number): string {
   return `${Math.round(value * 100)}%`
 }
 
+const CHART_WIDTH = 260
+const CHART_HEIGHT = 140
+const CHART_START_X = 8
+
+function probabilityX(points: MatchupMarket['points'], index: number): number {
+  if (points.length <= 1) return CHART_START_X
+  const xStep = (CHART_WIDTH - CHART_START_X) / (points.length - 1)
+  return CHART_START_X + index * xStep
+}
+
 function probabilityPath(points: MatchupMarket['points'], side: 'home' | 'away'): string {
   if (points.length === 0) return ''
-  const width = 260
-  const height = 140
-  const xStep = points.length > 1 ? width / (points.length - 1) : 0
   return points
     .map((point, index) => {
       const probability = side === 'home' ? point.homeProb : point.awayProb
-      const x = points.length > 1 ? index * xStep : width / 2
-      const y = height - probability * height
+      const x = probabilityX(points, index)
+      const y = CHART_HEIGHT - probability * CHART_HEIGHT
       return `${index === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`
     })
     .join(' ')
@@ -31,7 +38,7 @@ function ProbabilityCard({ market }: { market: MatchupMarket }) {
   const awayPct = 1 - homePct
   const homeLeads = homePct >= awayPct
   const latestPoint = market.points[market.points.length - 1]
-  const latestX = market.points.length > 1 ? 260 : 130
+  const latestX = latestPoint ? probabilityX(market.points, market.points.length - 1) : CHART_START_X
   const xAxisPoints =
     market.points.length <= 8
       ? market.points
@@ -40,8 +47,6 @@ function ProbabilityCard({ market }: { market: MatchupMarket }) {
   const leaderAbbrev = homeLeads ? market.homeAbbrev : market.awayAbbrev
   const leaderPct = homeLeads ? homePct : awayPct
   const yTicks = [1, 0.75, 0.5, 0.25, 0]
-  const chartWidth = 260
-  const chartHeight = 140
 
   return (
     <article className="card p-0 overflow-hidden">
@@ -109,17 +114,17 @@ function ProbabilityCard({ market }: { market: MatchupMarket }) {
               ))}
             </div>
             <div>
-              <svg viewBox={`0 0 ${chartWidth} ${chartHeight}`} className="h-[140px] w-full" role="img" aria-label="Matchup probability by day" preserveAspectRatio="none">
+              <svg viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} className="h-[140px] w-full" role="img" aria-label="Matchup probability by day" preserveAspectRatio="none">
                 {yTicks.map((tick) => {
-                  const y = chartHeight - tick * chartHeight
-                  return <line key={tick} x1="0" y1={y} x2={chartWidth} y2={y} stroke="#DCD7D0" strokeDasharray="3 5" />
+                  const y = CHART_HEIGHT - tick * CHART_HEIGHT
+                  return <line key={tick} x1="0" y1={y} x2={CHART_WIDTH} y2={y} stroke="#DCD7D0" strokeDasharray="3 5" />
                 })}
                 <path d={probabilityPath(market.points, 'away')} fill="none" stroke="#E8712B" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
                 <path d={probabilityPath(market.points, 'home')} fill="none" stroke="#2E7D32" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
                 {latestPoint && (
                   <>
-                    <circle cx={latestX} cy={chartHeight - latestPoint.homeProb * chartHeight} r="4" fill="#2E7D32" />
-                    <circle cx={latestX} cy={chartHeight - latestPoint.awayProb * chartHeight} r="4" fill="#E8712B" />
+                    <circle cx={latestX} cy={CHART_HEIGHT - latestPoint.homeProb * CHART_HEIGHT} r="4" fill="#2E7D32" />
+                    <circle cx={latestX} cy={CHART_HEIGHT - latestPoint.awayProb * CHART_HEIGHT} r="4" fill="#E8712B" />
                   </>
                 )}
               </svg>
