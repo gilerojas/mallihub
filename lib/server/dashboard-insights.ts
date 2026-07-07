@@ -25,6 +25,7 @@ import {
 import { getServerSupabase } from '@/lib/server/supabase'
 import { getLiveEspnMatchupScores } from '@/lib/server/espn-live'
 import { getLatestWebSnapshot } from '@/lib/server/web-data'
+import { winnerPerspectiveScore } from '@/lib/matchupScore'
 
 const BATTING_COLUMNS = 'date,espn_id,team_id,team_abbrev,team_name,h,r,hr,tb,rbi,sb,ab,bb'
 const PITCHING_COLUMNS = 'date,espn_id,team_id,team_abbrev,team_name,ip,k,qs,w,svhd,er,bb,h'
@@ -706,10 +707,9 @@ const getDashboardInsightsCached = unstable_cache(
         awayAbbrev: awayLabel.abbrev,
         priorHomeProb,
         latestHomeProb: latest.homeProb,
-        latestScore:
-          liveHeadlineScore?.score ??
-          scoreFromEspnMatchup(matchup)?.score ??
-          'TBD',
+        latestScore: liveHeadlineScore
+          ? winnerPerspectiveScore(liveHeadlineScore.homeWins, liveHeadlineScore.awayWins, liveHeadlineScore.ties)
+          : 'TBD',
         projectedWinner: latest.homeProb >= 0.5 ? homeLabel.abbrev : awayLabel.abbrev,
         totalDays: allDates.length,
         points,
@@ -728,7 +728,7 @@ const getDashboardInsightsCached = unstable_cache(
       teamLeaderboard: buildWeeklyTeamLeaderboard(categoryCharts, teams, standings),
     }
   },
-  ['dashboard-insights-v9-espn-abbrev-live-score', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
+  ['dashboard-insights-v10-winner-perspective-score', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
   { revalidate: 300, tags: [WAREHOUSE_CACHE_TAG] },
 )
 

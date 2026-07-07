@@ -12,6 +12,7 @@ import { getLeagueMeta, getMatchupWeeksSorted, getSnapshotMatchups, getStandings
 import { getTopPerformers } from '@/lib/server/leaderboards'
 import { computeStreaksFromMatchups, pickHottestWinStreak } from '@/lib/server/streaks'
 import { getLatestSnapshotDiagnostics } from '@/lib/server/web-data'
+import { winnerPerspectiveScore } from '@/lib/matchupScore'
 import WeekSelector from '@/components/WeekSelector'
 
 function formatPct(value: number): string {
@@ -148,7 +149,7 @@ function ProbabilityCard({ market }: { market: MatchupMarket }) {
                         type="button"
                         className="group/day absolute inset-y-0 z-0 w-9 -translate-x-1/2 cursor-crosshair rounded-sm outline-none hover:z-30 focus-visible:z-30 focus-visible:ring-2 focus-visible:ring-accent-orange/70"
                         style={{ left: `${xPct}%` }}
-                        aria-label={`Day ${point.dayNumber}: ${market.homeAbbrev} ${formatPct(point.homeProb)}, ${market.awayAbbrev} ${formatPct(point.awayProb)}, score ${point.score}`}
+                            aria-label={`Day ${point.dayNumber}: ${market.homeAbbrev} ${formatPct(point.homeProb)}, ${market.awayAbbrev} ${formatPct(point.awayProb)}, score ${winnerPerspectiveScore(point.homeWins, point.awayWins, point.ties)}`}
                       >
                         <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-accent-orange/0 transition-colors group-hover/day:bg-accent-orange/30 group-focus-visible/day:bg-accent-orange/30" />
                         <span
@@ -165,7 +166,7 @@ function ProbabilityCard({ market }: { market: MatchupMarket }) {
                             <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-accent-orange" />{market.awayAbbrev}</span>
                             <span>{formatPct(point.awayProb)}</span>
                           </span>
-                          <span className="mt-1 block text-[10px] font-bold uppercase tracking-wider text-text-secondary">Score {point.score}</span>
+                          <span className="mt-1 block text-[10px] font-bold uppercase tracking-wider text-text-secondary">Score {winnerPerspectiveScore(point.homeWins, point.awayWins, point.ties)}</span>
                         </span>
                       </button>
                     )

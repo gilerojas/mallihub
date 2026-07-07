@@ -6,7 +6,11 @@ import {
   getTeams,
 } from '@/lib/server/league'
 import { getMatchupWeekPhase } from '@/lib/matchupDates'
-import { scoreFromWinnerPerspective } from '@/lib/matchupScore'
+import {
+  scoreFromWinnerPerspective,
+  winnerPerspectiveFromHomeFirst,
+} from '@/lib/matchupScore'
+import { getLiveEspnMatchupScores } from '@/lib/server/espn-live'
 import WeekSelector from '@/components/WeekSelector'
 
 function formatCategoryValue(category: string, value: number | string): string | number {
@@ -37,6 +41,8 @@ export default async function MatchupsPage({
 }: {
   searchParams: { [key: string]: string | string[] | undefined }
 }) {
+  const fromParam = searchParams.week ? parseInt(searchParams.week as string, 10) : NaN
+
   const [meta, teams, availableWeeks, snapshotMatchups] = await Promise.all([
     getLeagueMeta(),
     getTeams(),
@@ -44,8 +50,8 @@ export default async function MatchupsPage({
     getSnapshotMatchups(),
   ])
 
-  const fromParam = searchParams.week ? parseInt(searchParams.week as string, 10) : NaN
   const selectedWeek = Number.isFinite(fromParam) ? fromParam : meta?.week ?? 1
+  const liveEspnScores = await getLiveEspnMatchupScores(selectedWeek)
 
   const weekMatchups = snapshotMatchups.filter((matchup) => matchup.week === selectedWeek)
 
@@ -66,10 +72,9 @@ export default async function MatchupsPage({
       {meta && (
         <div className="bg-card-bg-alt border border-border-warm rounded-lg p-4 mb-6 shadow-sm">
           <p className="text-xs text-text-secondary leading-relaxed">
-            <strong className="text-text-primary">Note:</strong> Headline W-L-T comes from ESPN via{' '}
-            <code className="bg-page-bg px-1 rounded font-mono">export-web</code> → Drive{' '}
-            <code className="bg-page-bg px-1 rounded font-mono">web_data.json</code> → Supabase. Category
-            cells are the same ESPN/export snapshot values for the selected week.
+            <strong className="text-text-primary">Note:</strong> Headline W-L-T is shown from live ESPN when available
+            (respects min-IP rules for ERA/WHIP/K/9). Snapshot export scores may differ and appear below when they do.
+            Category cells use the ESPN export snapshot for the selected week.
           </p>
         </div>
       )}
@@ -97,12 +102,16 @@ export default async function MatchupsPage({
 
           const isTBD = m.score === 'TBD' || m.score === '0-0-0'
           const matchupPhase = getMatchupWeekPhase(m.week)
-          const displayScore = scoreFromWinnerPerspective(m.score, m.result)
+          const espnHomeFirst = liveEspnScores.get(`${m.home_team}|${m.away_team}`)
+          const espnDisplay = espnHomeFirst ? winnerPerspectiveFromHomeFirst(espnHomeFirst) : null
+          const snapshotDisplay = scoreFromWinnerPerspective(m.score, m.result)
+          const headlineDisplay = espnDisplay ?? (isTBD ? '0-0-0' : snapshotDisplay)
+          const headlineSource = espnDisplay ? 'espn' : 'snapshot'
           
           let statusPillClass = "status-upcoming"
           let statusLabel = "UPCOMING"
           
-          if (isTBD) {
+          if (isTBD && !espnDisplay) {
             if (matchupPhase === 'ongoing') {
               statusPillClass = "status-ongoing"
               statusLabel = "IN PROGRESS"
@@ -110,20 +119,24 @@ export default async function MatchupsPage({
               statusPillClass = "status-pill bg-text-secondary text-white"
               statusLabel = "FINAL (NO DATA)"
             }
+          } else if (matchupPhase === 'ongoing' && headlineSource === 'espn') {
+            statusPillClass = "status-ongoing"
+            statusLabel = "IN PROGRESS"
           } else {
             statusPillClass = "status-final"
             statusLabel = "FINAL"
           }
           
-          const matchTokens = !isTBD ? m.score.split('-') : []
+          const scoreForWinner = espnHomeFirst ?? m.score
+          const matchTokens = scoreForWinner !== 'TBD' && scoreForWinner !== '0-0-0' ? scoreForWinner.split('-') : []
           let homeCatsWon = 0
           let awayCatsWon = 0
           if (matchTokens.length === 3) {
             homeCatsWon = parseInt(matchTokens[0], 10)
             awayCatsWon = parseInt(matchTokens[1], 10)
           }
-          const isHomeWinner = !isTBD && homeCatsWon > awayCatsWon
-          const isAwayWinner = !isTBD && awayCatsWon > homeCatsWon
+          const isHomeWinner = matchTokens.length === 3 && homeCatsWon > awayCatsWon
+          const isAwayWinner = matchTokens.length === 3 && awayCatsWon > homeCatsWon
 
           return (
             <div key={idx} className="card p-0 overflow-hidden border border-border-warm">
@@ -143,9 +156,19 @@ export default async function MatchupsPage({
                   </div>
                 </div>
                 
-                <div className={`text-3xl font-black font-mono tracking-widest mt-2 ${isTBD ? 'text-text-secondary opacity-60' : 'text-text-primary'}`}>
-                  {isTBD ? '0-0-0' : displayScore}
+                <div className={`text-3xl font-black font-mono tracking-widest mt-2 ${headlineDisplay === '0-0-0' || headlineDisplay === 'TBD' ? 'text-text-secondary opacity-60' : 'text-text-primary'}`}>
+                  {headlineDisplay}
                 </div>
+                {headlineSource === 'espn' && (
+                  <p className="mt-1 text-[10px] font-black uppercase tracking-wider text-accent-orange">
+                    ESPN Official
+                  </p>
+                )}
+                {espnDisplay && snapshotDisplay !== espnDisplay && !isTBD && (
+                  <p className="mt-1 text-xs font-mono text-text-secondary">
+                    Snapshot {snapshotDisplay}
+                  </p>
+                )}
                 <div className="mt-2">
                   <span className={`status-pill ${statusPillClass}`}>{statusLabel}</span>
                 </div>
