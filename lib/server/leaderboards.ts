@@ -4,13 +4,16 @@ import { unstable_cache } from 'next/cache'
 
 import {
   formatMalliscore,
+  MIN_BATTER_PA_MALLISCORE,
+  MIN_PITCHER_IP_OUTS_MALLISCORE,
+  type MalliscoreOptions,
   scoreBattersMalliscore,
   scorePitchersMalliscore,
   type BatterMalliscoreInput,
   type PitcherMalliscoreInput,
 } from '@/lib/malliscore'
 import { outsToDecimalIp, pitchingIpRowToOuts } from '@/lib/innings'
-import { MATCHUP_ISO_BOUNDS } from '@/lib/matchupDates'
+import { isMatchupWeekOngoing, MATCHUP_ISO_BOUNDS } from '@/lib/matchupDates'
 import {
   type BattingStatRow,
   MIN_IP_PITCHING_LEADERS,
@@ -28,6 +31,16 @@ const BATTING_COLUMNS =
 const PITCHING_COLUMNS =
   'mlb_id,espn_id,player_name,team_abbrev,team_name,mlb_team,ip,k,qs,w,svhd,er,bb,h'
 const PAGE_SIZE = 1000
+
+function malliscoreOptionsForWeek(week: number): MalliscoreOptions {
+  if (isMatchupWeekOngoing(week)) {
+    return { minPa: 1, minIpOuts: 1 }
+  }
+  return {
+    minPa: MIN_BATTER_PA_MALLISCORE,
+    minIpOuts: MIN_PITCHER_IP_OUTS_MALLISCORE,
+  }
+}
 
 function emptyTopPerformersWeek(): TopPerformersWeek {
   return {
@@ -50,6 +63,7 @@ function batterMalliscoreLeaders(
     bb: number
     ab: number
   }>,
+  malliscoreOptions: MalliscoreOptions,
 ): TopPlayer[] {
   const inputs: BatterMalliscoreInput[] = batterValues.map((row) => ({
     name: row.name,
@@ -63,7 +77,7 @@ function batterMalliscoreLeaders(
     bb: row.bb,
     ab: row.ab,
   }))
-  const scored = scoreBattersMalliscore(inputs)
+  const scored = scoreBattersMalliscore(inputs, malliscoreOptions)
   return topN(
     scored.map((row) => {
       const source = batterValues.find((v) => v.name === row.name && v.team === row.team)
@@ -78,7 +92,10 @@ function batterMalliscoreLeaders(
   )
 }
 
-function battingMalliscoreFromRows(batting: BattingStatRow[]): TopPlayer[] {
+function battingMalliscoreFromRows(
+  batting: BattingStatRow[],
+  malliscoreOptions: MalliscoreOptions,
+): TopPlayer[] {
   const battingByPlayer = new Map<
     string,
     {
@@ -131,19 +148,20 @@ function battingMalliscoreFromRows(batting: BattingStatRow[]): TopPlayer[] {
     current.ab += row.ab ?? 0
   }
 
-  return batterMalliscoreLeaders(Array.from(battingByPlayer.values()))
+  return batterMalliscoreLeaders(Array.from(battingByPlayer.values()), malliscoreOptions)
 }
 
 function enrichBattersMalliscore(
   data: TopPerformersWeek,
   batting: BattingStatRow[],
+  malliscoreOptions: MalliscoreOptions,
 ): TopPerformersWeek {
   if (batting.length === 0) return data
   return {
     ...data,
     batters: {
       ...data.batters,
-      malliscore: battingMalliscoreFromRows(batting),
+      malliscore: battingMalliscoreFromRows(batting, malliscoreOptions),
     },
   }
 }
@@ -162,6 +180,7 @@ function pitcherMalliscoreLeaders(
     bb: number
     h: number
   }>,
+  malliscoreOptions: MalliscoreOptions,
 ): TopPlayer[] {
   const inputs: PitcherMalliscoreInput[] = pitcherValues.map((row) => ({
     name: row.name,
@@ -175,7 +194,7 @@ function pitcherMalliscoreLeaders(
     bb: row.bb,
     h: row.h,
   }))
-  const scored = scorePitchersMalliscore(inputs)
+  const scored = scorePitchersMalliscore(inputs, malliscoreOptions)
   return topN(
     scored.map((row) => {
       const source = pitcherValues.find((v) => v.name === row.name && v.team === row.team)
@@ -190,7 +209,10 @@ function pitcherMalliscoreLeaders(
   )
 }
 
-function pitchingMalliscoreFromRows(pitching: PitchingStatRow[]): TopPlayer[] {
+function pitchingMalliscoreFromRows(
+  pitching: PitchingStatRow[],
+  malliscoreOptions: MalliscoreOptions,
+): TopPlayer[] {
   const pitchingByPlayer = new Map<
     string,
     {
@@ -243,19 +265,20 @@ function pitchingMalliscoreFromRows(pitching: PitchingStatRow[]): TopPlayer[] {
     current.h += row.h ?? 0
   }
 
-  return pitcherMalliscoreLeaders(Array.from(pitchingByPlayer.values()))
+  return pitcherMalliscoreLeaders(Array.from(pitchingByPlayer.values()), malliscoreOptions)
 }
 
 function enrichPitchersMalliscore(
   data: TopPerformersWeek,
   pitching: PitchingStatRow[],
+  malliscoreOptions: MalliscoreOptions,
 ): TopPerformersWeek {
   if (pitching.length === 0) return data
   return {
     ...data,
     pitchers: {
       ...data.pitchers,
-      malliscore: pitchingMalliscoreFromRows(pitching),
+      malliscore: pitchingMalliscoreFromRows(pitching, malliscoreOptions),
     },
   }
 }
@@ -493,6 +516,7 @@ async function fetchTopPerformersFromRpc(
 function aggregateTopPerformers(
   batting: BattingStatRow[],
   pitching: PitchingStatRow[],
+  malliscoreOptions: MalliscoreOptions,
 ): TopPerformersWeek {
   const battingByPlayer = new Map<
     string,
@@ -599,9 +623,9 @@ function aggregateTopPerformers(
   }
 
   const batterValues = Array.from(battingByPlayer.values())
-  const batterMalliscore = batterMalliscoreLeaders(batterValues)
+  const batterMalliscore = batterMalliscoreLeaders(batterValues, malliscoreOptions)
   const pitcherValues = Array.from(pitchingByPlayer.values())
-  const pitcherMalliscore = pitcherMalliscoreLeaders(pitcherValues)
+  const pitcherMalliscore = pitcherMalliscoreLeaders(pitcherValues, malliscoreOptions)
   const qualifiedPitchers = pitcherValues.filter(
     (row) => outsToDecimalIp(row.ipOuts) >= MIN_IP_PITCHING_LEADERS,
   )
@@ -732,6 +756,7 @@ const getTopPerformersCached = unstable_cache(
     if (!bounds) return emptyTopPerformersWeek()
 
     const window = effectiveWindowBounds(bounds)
+    const malliscoreOptions = malliscoreOptionsForWeek(week)
     const [rpcData, batting, pitching, snapshotMalliscore] = await Promise.all([
       fetchTopPerformersFromRpc(window.start, window.end),
       fetchWindowRows<BattingStatRow>(
@@ -757,7 +782,11 @@ const getTopPerformersCached = unstable_cache(
       )
 
     if (rpcData) {
-      const enriched = enrichPitchersMalliscore(enrichBattersMalliscore(rpcData, batting), pitching)
+      const enriched = enrichPitchersMalliscore(
+        enrichBattersMalliscore(rpcData, batting, malliscoreOptions),
+        pitching,
+        malliscoreOptions,
+      )
       return finalize(enriched)
     }
 
@@ -765,7 +794,7 @@ const getTopPerformersCached = unstable_cache(
       return finalize(emptyTopPerformersWeek())
     }
 
-    return finalize(aggregateTopPerformers(batting, pitching))
+    return finalize(aggregateTopPerformers(batting, pitching, malliscoreOptions))
   },
   ['top-performers-by-week'],
   { revalidate: 300, tags: [WAREHOUSE_CACHE_TAG] },

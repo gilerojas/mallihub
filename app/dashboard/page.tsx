@@ -7,7 +7,7 @@ import {
   type TeamWeeklyForm,
   type WeeklyCategoryChart,
 } from '@/lib/server/dashboard-insights'
-import { getCurrentMatchupWeek } from '@/lib/matchupDates'
+import { getCurrentMatchupWeek, isMatchupWeekOngoing } from '@/lib/matchupDates'
 import { getLeagueMeta, getMatchupWeeksSorted, getSnapshotMatchups, getStandings, getTeams } from '@/lib/server/league'
 import { getTopPerformers } from '@/lib/server/leaderboards'
 import { computeStreaksFromMatchups, pickHottestWinStreak } from '@/lib/server/streaks'
@@ -300,6 +300,46 @@ function AwardCard({
   )
 }
 
+function mvpAwardCopy(
+  role: 'batter' | 'pitcher',
+  isOngoing: boolean,
+  player: { name: string; team: string } | undefined,
+  completedDays: number | undefined,
+): { label: string; meta: string } {
+  const base = role === 'batter' ? 'Week MVP Batter' : 'Week MVP Pitcher'
+  const label = isOngoing ? `${base} · So Far` : base
+
+  if (!player) {
+    return {
+      label,
+      meta: isOngoing ? 'No data yet this week' : role === 'batter' ? 'No batter data' : 'No pitcher data',
+    }
+  }
+
+  if (isOngoing && completedDays) {
+    return {
+      label,
+      meta: `${player.team} · Day ${completedDays} so far`,
+    }
+  }
+
+  return { label, meta: player.team }
+}
+
+function highlightMvpCopy(
+  role: 'batter' | 'pitcher',
+  isOngoing: boolean,
+  completedDays: number | undefined,
+): { title: string; subtitle: string } {
+  const base = role === 'batter' ? 'Top Batter' : 'Top Pitcher'
+  return {
+    title: isOngoing ? `${base} · So Far` : base,
+    subtitle: isOngoing && completedDays
+      ? `Performance Score · Day ${completedDays}`
+      : 'Performance Score',
+  }
+}
+
 function MalliscoreInfo() {
   return (
     <details className="relative">
@@ -366,7 +406,9 @@ export default async function DashboardPage({
   const selectedWeek = Number.isFinite(fromParam) ? fromParam : defaultWeek
   const insights = await getDashboardInsights(selectedWeek)
   const displayWeek = insights?.week ?? selectedWeek
-  const topPerformers = meta ? await getTopPerformers(displayWeek) : null
+  const [topPerformers, seasonTopPerformers] = meta
+    ? await Promise.all([getTopPerformers(displayWeek), getSeasonTopPerformers(displayWeek)])
+    : [null, null]
   
   const PLAYOFF_SPOTS = 7
 
@@ -400,9 +442,31 @@ export default async function DashboardPage({
   const hottest = pickHottestWinStreak(standings, streaks)
   const hasHotStreak = hottest !== null
   
-  // Get top players if available
-  const topBatter = topPerformers?.batters?.malliscore?.[0]
-  const topPitcher = topPerformers?.pitchers?.malliscore?.[0]
+  const weekIsOngoing = isMatchupWeekOngoing(displayWeek)
+  const weekTopBatter = topPerformers?.batters?.malliscore?.[0]
+  const weekTopPitcher = topPerformers?.pitchers?.malliscore?.[0]
+  const seasonTopBatter = seasonTopPerformers?.batters?.malliscore?.[0]
+  const seasonTopPitcher = seasonTopPerformers?.pitchers?.malliscore?.[0]
+  const weekMvpBatterMeta = weekTopBatter
+    ? weekIsOngoing && insights
+      ? `${weekTopBatter.team} · Day ${insights.completedDays} so far`
+      : weekTopBatter.team
+    : weekIsOngoing
+      ? 'No batter data yet'
+      : 'No batter data'
+  const weekMvpPitcherMeta = weekTopPitcher
+    ? weekIsOngoing && insights
+      ? `${weekTopPitcher.team} · Day ${insights.completedDays} so far`
+      : weekTopPitcher.team
+    : weekIsOngoing
+      ? 'No pitcher data yet'
+      : 'No pitcher data'
+  const isOngoingWeek = isMatchupWeekOngoing(displayWeek)
+  const completedDays = insights?.completedDays
+  const batterAward = mvpAwardCopy('batter', isOngoingWeek, topBatter, completedDays)
+  const pitcherAward = mvpAwardCopy('pitcher', isOngoingWeek, topPitcher, completedDays)
+  const batterHighlight = highlightMvpCopy('batter', isOngoingWeek, completedDays)
+  const pitcherHighlight = highlightMvpCopy('pitcher', isOngoingWeek, completedDays)
   const categoryKing = insights?.teamLeaderboard?.find((row) => row.categoriesLed > 0)
   const categoryLeaderText = categoryKing
     ? `${categoryKing.abbrev} led ${categoryKing.categoriesLed} categories`
@@ -447,8 +511,8 @@ export default async function DashboardPage({
             </div>
             <div className="relative z-10 flex flex-col h-full justify-between gap-4">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-wider text-text-secondary mb-1">Top Batter</p>
-                <p className="text-[9px] font-bold uppercase tracking-wider text-text-secondary/80 mb-0.5">Performance Score</p>
+                <p className="text-[10px] font-black uppercase tracking-wider text-text-secondary mb-1">{batterHighlight.title}</p>
+                <p className="text-[9px] font-bold uppercase tracking-wider text-text-secondary/80 mb-0.5">{batterHighlight.subtitle}</p>
                 <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-1">{topBatter?.name || 'N/A'}</h3>
               </div>
               <div className="flex items-baseline justify-between mt-auto">
@@ -483,8 +547,8 @@ export default async function DashboardPage({
             </div>
             <div className="relative z-10 flex flex-col h-full justify-between gap-4">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-wider text-text-secondary mb-1">Top Pitcher</p>
-                <p className="text-[9px] font-bold uppercase tracking-wider text-text-secondary/80 mb-0.5">Performance Score</p>
+                <p className="text-[10px] font-black uppercase tracking-wider text-text-secondary mb-1">{pitcherHighlight.title}</p>
+                <p className="text-[9px] font-bold uppercase tracking-wider text-text-secondary/80 mb-0.5">{pitcherHighlight.subtitle}</p>
                 <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-1">{topPitcher?.name || 'N/A'}</h3>
               </div>
               <div className="flex items-baseline justify-between mt-auto">
@@ -534,16 +598,16 @@ export default async function DashboardPage({
               meta={categoryLeaderText}
             />
             <AwardCard
-              label="Week MVP Batter"
+              label={batterAward.label}
               title={topBatter?.name ?? 'N/A'}
               value={topBatter != null ? topBatter.value.toFixed(2) : '--'}
-              meta={topBatter?.team ?? 'No batter data'}
+              meta={batterAward.meta}
             />
             <AwardCard
-              label="Week MVP Pitcher"
+              label={pitcherAward.label}
               title={topPitcher?.name ?? 'N/A'}
               value={topPitcher != null ? topPitcher.value.toFixed(2) : '--'}
-              meta={topPitcher?.team ?? 'No pitcher data'}
+              meta={pitcherAward.meta}
             />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">

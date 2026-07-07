@@ -60,14 +60,23 @@ function batterOps(row: BatterMalliscoreInput): number {
   return obp + slg
 }
 
+export type MalliscoreOptions = {
+  minPa?: number
+  minIpOuts?: number
+}
+
 /** Score every qualified batter in the window; higher malliscore is better. */
-export function scoreBattersMalliscore(rows: BatterMalliscoreInput[]): BatterMalliscoreRow[] {
+export function scoreBattersMalliscore(
+  rows: BatterMalliscoreInput[],
+  options?: MalliscoreOptions,
+): BatterMalliscoreRow[] {
+  const minPa = options?.minPa ?? MIN_BATTER_PA_MALLISCORE
   const qualified = rows
     .map((row) => {
       const pa = row.ab + row.bb
       return { ...row, pa, ops: batterOps(row) }
     })
-    .filter((row) => row.pa >= MIN_BATTER_PA_MALLISCORE)
+    .filter((row) => row.pa >= minPa)
 
   if (qualified.length === 0) return []
 
@@ -168,9 +177,13 @@ function pitcherRates(row: PitcherMalliscoreInput): {
 }
 
 /** Score every qualified pitcher in the window; higher malliscore is better. */
-export function scorePitchersMalliscore(rows: PitcherMalliscoreInput[]): PitcherMalliscoreRow[] {
+export function scorePitchersMalliscore(
+  rows: PitcherMalliscoreInput[],
+  options?: MalliscoreOptions,
+): PitcherMalliscoreRow[] {
+  const minIpOuts = options?.minIpOuts ?? MIN_PITCHER_IP_OUTS_MALLISCORE
   const qualified = rows
-    .filter((row) => row.ipOuts >= MIN_PITCHER_IP_OUTS_MALLISCORE)
+    .filter((row) => row.ipOuts >= minIpOuts)
     .map((row) => {
       const rates = pitcherRates(row)
       return { ...row, ...rates }
