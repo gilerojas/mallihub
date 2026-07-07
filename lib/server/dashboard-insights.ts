@@ -445,6 +445,17 @@ function scoreAtPoint(
   return { homeWins, awayWins, ties, score: `${homeWins}-${awayWins}-${ties}` }
 }
 
+function scoreFromEspnMatchup(
+  matchup: Matchup,
+): { homeWins: number; awayWins: number; ties: number; score: string } | null {
+  if (!matchup.score || matchup.score === 'TBD' || matchup.score === '0-0-0') return null
+  const parts = matchup.score.split('-').map((part) => Number(part))
+  if (parts.length < 2 || parts.some((part) => !Number.isFinite(part))) return null
+  const [homeWins, awayWins] = parts
+  const ties = parts[2] ?? Math.max(0, CATEGORY_COUNT - homeWins - awayWins)
+  return { homeWins, awayWins, ties, score: `${homeWins}-${awayWins}-${ties}` }
+}
+
 async function fetchWindowRows<T>(
   table: 'batting_stats' | 'pitching_stats' | 'rosters',
   columns: string,
@@ -621,13 +632,31 @@ const getDashboardInsightsCached = unstable_cache(
       const priorHomeProb = standingPrior(matchup.home_team, matchup.away_team, standings)
       let previousHomeProb = priorHomeProb
       const points = visibleDates.map((date, index) => {
-        const activeBatting = activeRowsThroughDate(battingRows, activeSet, date)
-        const activePitching = activeRowsThroughDate(pitchingRows, activeSet, date)
+        if (index === 0) {
+          return {
+            date,
+            label: shortDateLabel(date),
+            dayNumber: 1,
+            homeProb: priorHomeProb,
+            awayProb: 1 - priorHomeProb,
+            homeWins: 0,
+            awayWins: 0,
+            ties: CATEGORY_COUNT,
+            score: `0-0-${CATEGORY_COUNT}`,
+          }
+        }
+
+        const isLatestPoint = index === visibleDates.length - 1
+        const statDate = allDates[index - 1] ?? date
+        const activeBatting = activeRowsThroughDate(battingRows, activeSet, statDate)
+        const activePitching = activeRowsThroughDate(pitchingRows, activeSet, statDate)
         const aggregates = aggregateTeamStats(activeBatting, activePitching, teams)
-        const score = scoreAtPoint(matchup, aggregates)
+        const espnScore = isLatestPoint ? scoreFromEspnMatchup(matchup) : null
+        const score = espnScore ?? scoreAtPoint(matchup, aggregates)
         const hasNewStats =
-          hasActiveRowsOnDate(battingRows, activeSet, date) ||
-          hasActiveRowsOnDate(pitchingRows, activeSet, date)
+          espnScore != null ||
+          hasActiveRowsOnDate(battingRows, activeSet, statDate) ||
+          hasActiveRowsOnDate(pitchingRows, activeSet, statDate)
         const homeProb = hasNewStats
           ? blendMarketProbability(priorHomeProb, score, index + 1, allDates.length)
           : previousHomeProb
@@ -683,7 +712,7 @@ const getDashboardInsightsCached = unstable_cache(
       teamLeaderboard: buildWeeklyTeamLeaderboard(categoryCharts, teams, standings),
     }
   },
-  ['dashboard-insights-v6-daily-probability-scale', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
+  ['dashboard-insights-v7-espn-live-score', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
   { revalidate: 300, tags: [WAREHOUSE_CACHE_TAG] },
 )
 
