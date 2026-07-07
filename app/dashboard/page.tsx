@@ -22,18 +22,19 @@ const CHART_WIDTH = 260
 const CHART_HEIGHT = 140
 const CHART_START_X = 8
 
-function probabilityX(points: MatchupMarket['points'], index: number): number {
-  if (points.length <= 1) return CHART_START_X
-  const xStep = (CHART_WIDTH - CHART_START_X) / (points.length - 1)
-  return CHART_START_X + index * xStep
+function probabilityX(point: MatchupMarket['points'][number], totalDays: number): number {
+  if (totalDays <= 1) return CHART_START_X
+  const dayIndex = Math.max(0, point.dayNumber - 1)
+  const xStep = (CHART_WIDTH - CHART_START_X) / (totalDays - 1)
+  return CHART_START_X + dayIndex * xStep
 }
 
-function probabilityPath(points: MatchupMarket['points'], side: 'home' | 'away'): string {
+function probabilityPath(points: MatchupMarket['points'], side: 'home' | 'away', totalDays: number): string {
   if (points.length === 0) return ''
   return points
     .map((point, index) => {
       const probability = side === 'home' ? point.homeProb : point.awayProb
-      const x = probabilityX(points, index)
+      const x = probabilityX(point, totalDays)
       const y = CHART_HEIGHT - probability * CHART_HEIGHT
       return `${index === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`
     })
@@ -45,11 +46,8 @@ function ProbabilityCard({ market }: { market: MatchupMarket }) {
   const awayPct = 1 - homePct
   const homeLeads = homePct >= awayPct
   const latestPoint = market.points[market.points.length - 1]
-  const latestX = latestPoint ? probabilityX(market.points, market.points.length - 1) : CHART_START_X
-  const xAxisPoints =
-    market.points.length <= 8
-      ? market.points
-      : market.points.filter((point, index) => index === 0 || index === market.points.length - 1 || point.dayNumber % 2 === 0)
+  const latestX = latestPoint ? probabilityX(latestPoint, market.totalDays) : CHART_START_X
+  const xAxisPoints = market.points
   const leaderName = homeLeads ? market.homeName : market.awayName
   const leaderAbbrev = homeLeads ? market.homeAbbrev : market.awayAbbrev
   const leaderPct = homeLeads ? homePct : awayPct
@@ -126,8 +124,8 @@ function ProbabilityCard({ market }: { market: MatchupMarket }) {
                   const y = CHART_HEIGHT - tick * CHART_HEIGHT
                   return <line key={tick} x1="0" y1={y} x2={CHART_WIDTH} y2={y} stroke="#DCD7D0" strokeDasharray="3 5" />
                 })}
-                <path d={probabilityPath(market.points, 'away')} fill="none" stroke="#E8712B" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-                <path d={probabilityPath(market.points, 'home')} fill="none" stroke="#2E7D32" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                <path d={probabilityPath(market.points, 'away', market.totalDays)} fill="none" stroke="#E8712B" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                <path d={probabilityPath(market.points, 'home', market.totalDays)} fill="none" stroke="#2E7D32" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
                 {latestPoint && (
                   <>
                     <circle cx={latestX} cy={CHART_HEIGHT - latestPoint.homeProb * CHART_HEIGHT} r="4" fill="#2E7D32" />
@@ -135,9 +133,13 @@ function ProbabilityCard({ market }: { market: MatchupMarket }) {
                   </>
                 )}
               </svg>
-              <div className="mt-2 flex justify-between gap-2 font-mono text-[9px] font-bold text-text-secondary">
+              <div className="relative mt-2 h-3 font-mono text-[9px] font-bold text-text-secondary">
                 {xAxisPoints.map((point) => (
-                  <span key={point.date} className="min-w-0 truncate">
+                  <span
+                    key={point.date}
+                    className="absolute top-0 -translate-x-1/2 whitespace-nowrap"
+                    style={{ left: `${(probabilityX(point, market.totalDays) / CHART_WIDTH) * 100}%` }}
+                  >
                     D{point.dayNumber}
                   </span>
                 ))}
@@ -146,7 +148,7 @@ function ProbabilityCard({ market }: { market: MatchupMarket }) {
           </div>
           <div className="mt-3 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-text-secondary">
             <span>Start {formatPct(market.priorHomeProb)} {market.homeAbbrev}</span>
-            <span>{market.points.length} days tracked</span>
+            <span>{market.points.length}/{market.totalDays} days tracked</span>
           </div>
         </div>
       </div>

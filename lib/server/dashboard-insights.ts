@@ -94,6 +94,7 @@ export type MatchupMarket = {
   latestHomeProb: number
   latestScore: string
   projectedWinner: string
+  totalDays: number
   points: MarketPoint[]
 }
 
@@ -575,6 +576,14 @@ function activeRowsThroughDate<T extends { date: string; espn_id: string | numbe
   return rows.filter((row) => row.date <= date && activeSet.has(`${row.date}_${row.espn_id}`))
 }
 
+function hasActiveRowsOnDate<T extends { date: string; espn_id: string | number }>(
+  rows: T[],
+  activeSet: Set<string>,
+  date: string,
+): boolean {
+  return rows.some((row) => row.date === date && activeSet.has(`${row.date}_${row.espn_id}`))
+}
+
 const getDashboardInsightsCached = unstable_cache(
   async (selectedWeek?: number): Promise<DashboardInsights | null> => {
     const snapshot = await getLatestWebSnapshot()
@@ -610,12 +619,19 @@ const getDashboardInsightsCached = unstable_cache(
     const currentMatchups = matchups.filter((matchup) => matchup.week === activeWeek)
     const marketMatchups = currentMatchups.map((matchup) => {
       const priorHomeProb = standingPrior(matchup.home_team, matchup.away_team, standings)
+      let previousHomeProb = priorHomeProb
       const points = visibleDates.map((date, index) => {
         const activeBatting = activeRowsThroughDate(battingRows, activeSet, date)
         const activePitching = activeRowsThroughDate(pitchingRows, activeSet, date)
         const aggregates = aggregateTeamStats(activeBatting, activePitching, teams)
         const score = scoreAtPoint(matchup, aggregates)
-        const homeProb = blendMarketProbability(priorHomeProb, score, index + 1, allDates.length)
+        const hasNewStats =
+          hasActiveRowsOnDate(battingRows, activeSet, date) ||
+          hasActiveRowsOnDate(pitchingRows, activeSet, date)
+        const homeProb = hasNewStats
+          ? blendMarketProbability(priorHomeProb, score, index + 1, allDates.length)
+          : previousHomeProb
+        previousHomeProb = homeProb
         return {
           date,
           label: shortDateLabel(date),
@@ -650,6 +666,7 @@ const getDashboardInsightsCached = unstable_cache(
         latestHomeProb: latest.homeProb,
         latestScore: latest.score,
         projectedWinner: latest.homeProb >= 0.5 ? homeLabel.abbrev : awayLabel.abbrev,
+        totalDays: allDates.length,
         points,
       }
     })
@@ -666,7 +683,7 @@ const getDashboardInsightsCached = unstable_cache(
       teamLeaderboard: buildWeeklyTeamLeaderboard(categoryCharts, teams, standings),
     }
   },
-  ['dashboard-insights-v5-team-leaderboard', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
+  ['dashboard-insights-v6-daily-probability-scale', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
   { revalidate: 300, tags: [WAREHOUSE_CACHE_TAG] },
 )
 
