@@ -11,6 +11,7 @@ import {
   winnerPerspectiveFromHomeFirst,
 } from '@/lib/matchupScore'
 import { getLiveEspnMatchupScores, isEspnLiveConfigured } from '@/lib/server/espn-live'
+import { MATCHUP_CATEGORY_ORDER } from '@/lib/server/contracts'
 import WeekSelector from '@/components/WeekSelector'
 
 export const dynamic = 'force-dynamic'
@@ -104,7 +105,7 @@ export default async function MatchupsPage({
           const homeName = homeTeam?.name || m.home_team
           const awayName = awayTeam?.name || m.away_team
 
-          const cats = Object.keys(m.categories || {})
+          const cats = MATCHUP_CATEGORY_ORDER.filter((category) => m.categories?.[category] != null)
 
           const isTBD = m.score === 'TBD' || m.score === '0-0-0'
           const matchupPhase = getMatchupWeekPhase(m.week)
