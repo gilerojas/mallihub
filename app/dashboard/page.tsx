@@ -438,63 +438,6 @@ export default async function DashboardPage({
         </div>
       )}
 
-      {insights && insights.marketMatchups.length > 0 && (
-        <CollapsibleSection title="Matchup Probability">
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {insights.marketMatchups.map((market) => (
-              <ProbabilityCard key={`${market.homeTeam}-${market.awayTeam}`} market={market} />
-            ))}
-          </div>
-        </CollapsibleSection>
-      )}
-
-      {insights && insights.weeklyForm.length > 0 && (
-        <CollapsibleSection title="Weekly Form Board">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {insights.weeklyForm.slice(0, 9).map((form) => (
-              <TeamFormCard key={form.team} form={form} />
-            ))}
-          </div>
-        </CollapsibleSection>
-      )}
-
-      {insights && insights.categoryCharts.length > 0 && (
-        <CollapsibleSection
-          title="Weekly Category Graphs"
-          aside={<span className="text-[10px] font-bold uppercase tracking-wider text-accent-orange">Carousel style</span>}
-        >
-          <div className="mb-3 flex justify-end">
-            <MalliscoreInfo />
-          </div>
-          <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-            <AwardCard
-              label="Category King"
-              title={categoryKing?.name ?? 'Waiting for leaders'}
-              value={categoryKing ? String(categoryKing.categoriesLed) : '--'}
-              meta={categoryLeaderText}
-            />
-            <AwardCard
-              label="Week MVP Batter"
-              title={topBatter?.name ?? 'N/A'}
-              value={topBatter != null ? topBatter.value.toFixed(2) : '--'}
-              meta={topBatter?.team ?? 'No batter data'}
-            />
-            <AwardCard
-              label="Week MVP Pitcher"
-              title={topPitcher?.name ?? 'N/A'}
-              value={topPitcher != null ? topPitcher.value.toFixed(2) : '--'}
-              meta={topPitcher?.team ?? 'No pitcher data'}
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {insights.categoryCharts.map((chart) => (
-              <WeeklyCategoryChartCard key={chart.category} chart={chart} />
-            ))}
-          </div>
-        </CollapsibleSection>
-      )}
-
-      {/* Highlights Bento */}
       <CollapsibleSection title="League Highlights">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Top Batter */}
@@ -554,6 +497,62 @@ export default async function DashboardPage({
           </div>
         </div>
       </CollapsibleSection>
+
+      {insights && insights.marketMatchups.length > 0 && (
+        <CollapsibleSection title="Matchup Probability">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {insights.marketMatchups.map((market) => (
+              <ProbabilityCard key={`${market.homeTeam}-${market.awayTeam}`} market={market} />
+            ))}
+          </div>
+        </CollapsibleSection>
+      )}
+
+      {insights && insights.weeklyForm.length > 0 && (
+        <CollapsibleSection title="Weekly Form Board">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {insights.weeklyForm.slice(0, 9).map((form) => (
+              <TeamFormCard key={form.team} form={form} />
+            ))}
+          </div>
+        </CollapsibleSection>
+      )}
+
+      {insights && insights.categoryCharts.length > 0 && (
+        <CollapsibleSection
+          title="Weekly Category Graphs"
+          aside={<span className="text-[10px] font-bold uppercase tracking-wider text-accent-orange">Carousel style</span>}
+        >
+          <div className="mb-3 flex justify-end">
+            <MalliscoreInfo />
+          </div>
+          <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+            <AwardCard
+              label="Category King"
+              title={categoryKing?.name ?? 'Waiting for leaders'}
+              value={categoryKing ? String(categoryKing.categoriesLed) : '--'}
+              meta={categoryLeaderText}
+            />
+            <AwardCard
+              label="Week MVP Batter"
+              title={topBatter?.name ?? 'N/A'}
+              value={topBatter != null ? topBatter.value.toFixed(2) : '--'}
+              meta={topBatter?.team ?? 'No batter data'}
+            />
+            <AwardCard
+              label="Week MVP Pitcher"
+              title={topPitcher?.name ?? 'N/A'}
+              value={topPitcher != null ? topPitcher.value.toFixed(2) : '--'}
+              meta={topPitcher?.team ?? 'No pitcher data'}
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {insights.categoryCharts.map((chart) => (
+              <WeeklyCategoryChartCard key={chart.category} chart={chart} />
+            ))}
+          </div>
+        </CollapsibleSection>
+      )}
 
       {/* Standings */}
       <CollapsibleSection
