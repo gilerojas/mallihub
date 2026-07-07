@@ -164,9 +164,6 @@ function TeamFormCard({ form }: { form: TeamWeeklyForm }) {
           <p className="text-[10px] font-black uppercase tracking-wider text-text-secondary">#{form.rank} / {form.record}</p>
           <h3 className="truncate text-base font-black text-text-primary">{form.name}</h3>
         </div>
-        <div className={`rounded-md px-2 py-1 font-mono text-sm font-black ${form.trendScore >= 0 ? 'bg-accent-green/10 text-accent-green' : 'bg-accent-red/10 text-accent-red'}`}>
-          {form.trendScore > 0 ? '+' : ''}{form.trendScore}
-        </div>
       </div>
       <div className="flex gap-1.5 overflow-x-auto pb-1 hide-scrollbar">
         {form.weeks.length === 0 && (
