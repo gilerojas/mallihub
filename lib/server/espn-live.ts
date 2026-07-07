@@ -1,7 +1,5 @@
 import 'server-only'
 
-import { unstable_cache } from 'next/cache'
-
 const ESPN_GAME = 'flb'
 const ESPN_BASE = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/${ESPN_GAME}`
 
@@ -45,6 +43,20 @@ function leagueConfig(): { leagueId: string; year: number } | null {
   return { leagueId, year }
 }
 
+function normalizeSwid(value: string): string {
+  const trimmed = value.trim()
+  if (trimmed.startsWith('{') && trimmed.endsWith('}')) return trimmed
+  if (/^[0-9A-Fa-f-]{36}$/.test(trimmed)) return `{${trimmed}}`
+  return trimmed
+}
+
+function espnCookieHeader(): string | undefined {
+  const espnS2 = stripEnv(process.env.ESPN_S2)
+  const swidRaw = stripEnv(process.env.ESPN_SWID)
+  if (!espnS2 || !swidRaw) return undefined
+  return `espn_s2=${espnS2}; SWID=${normalizeSwid(swidRaw)}`
+}
+
 function matchupKey(homeTeamId: string, awayTeamId: string): string {
   return `${homeTeamId}|${awayTeamId}`
 }
@@ -64,7 +76,14 @@ export function scoreFromEspnCumulative(
 
 async function fetchEspnWeekPayload(week: number): Promise<EspnLeaguePayload> {
   const config = leagueConfig()
-  if (!config) return {}
+  if (!config) {
+    throw new Error('ESPN_LEAGUE_ID or LEAGUE_YEAR is not configured')
+  }
+
+  const cookie = espnCookieHeader()
+  if (!cookie) {
+    throw new Error('ESPN_S2 and ESPN_SWID are required for this private league')
+  }
 
   const url = new URL(`${ESPN_BASE}/seasons/${config.year}/segments/0/leagues/${config.leagueId}`)
   url.searchParams.append('view', 'mMatchup')
@@ -72,17 +91,14 @@ async function fetchEspnWeekPayload(week: number): Promise<EspnLeaguePayload> {
   url.searchParams.append('view', 'mTeam')
   url.searchParams.set('mMatchupPeriodId', String(week))
 
-  const headers: HeadersInit = { Accept: 'application/json' }
-  const espnS2 = stripEnv(process.env.ESPN_S2)
-  const swid = stripEnv(process.env.ESPN_SWID)
-  if (espnS2 && swid) {
-    headers.Cookie = `espn_s2=${espnS2}; SWID=${swid}`
-  }
-
   const response = await fetch(url.toString(), {
-    headers,
-    cache: 'no-store',
+    headers: {
+      Accept: 'application/json',
+      Cookie: cookie,
+    },
+    next: { revalidate: 120 },
   })
+
   if (!response.ok) {
     throw new Error(`ESPN mMatchup failed (${response.status})`)
   }
@@ -99,44 +115,44 @@ function abbrevByTeamId(teams: EspnTeam[] | undefined): Map<number, string> {
   return out
 }
 
-const getLiveEspnMatchupScoresCached = unstable_cache(
-  async (week: number): Promise<Record<string, string>> => {
-    try {
-      const data = await fetchEspnWeekPayload(week)
-      const abbrevMap = abbrevByTeamId(data.teams)
-      const schedule = (data.schedule ?? []).filter((row) => row.matchupPeriodId === week)
-      const out: Record<string, string> = {}
+function buildScoreMap(data: EspnLeaguePayload, week: number): Record<string, string> {
+  const abbrevMap = abbrevByTeamId(data.teams)
+  const schedule = (data.schedule ?? []).filter((row) => row.matchupPeriodId === week)
+  const out: Record<string, string> = {}
 
-      for (const row of schedule) {
-        const homeTeamId = row.home?.teamId
-        const awayTeamId = row.away?.teamId
-        if (homeTeamId == null || awayTeamId == null) continue
+  for (const row of schedule) {
+    const homeTeamId = row.home?.teamId
+    const awayTeamId = row.away?.teamId
+    if (homeTeamId == null || awayTeamId == null) continue
 
-        const score = scoreFromEspnCumulative(row.home?.cumulativeScore, row.away?.cumulativeScore)
-        if (!score) continue
+    const score = scoreFromEspnCumulative(row.home?.cumulativeScore, row.away?.cumulativeScore)
+    if (!score) continue
 
-        const homeId = String(homeTeamId)
-        const awayId = String(awayTeamId)
-        out[matchupKey(homeId, awayId)] = score
+    const homeId = String(homeTeamId)
+    const awayId = String(awayTeamId)
+    out[matchupKey(homeId, awayId)] = score
 
-        const homeAbbrev = abbrevMap.get(homeTeamId)
-        const awayAbbrev = abbrevMap.get(awayTeamId)
-        if (homeAbbrev && awayAbbrev) {
-          out[matchupKey(homeAbbrev, awayAbbrev)] = score
-        }
-      }
-
-      return out
-    } catch {
-      return {}
+    const homeAbbrev = abbrevMap.get(homeTeamId)
+    const awayAbbrev = abbrevMap.get(awayTeamId)
+    if (homeAbbrev && awayAbbrev) {
+      out[matchupKey(homeAbbrev, awayAbbrev)] = score
     }
-  },
-  ['espn-live-matchup-scores-v2', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
-  { revalidate: 120 },
-)
+  }
+
+  return out
+}
 
 /** Live headline scores keyed by `home|away` using ESPN team id and/or team abbrev. */
 export async function getLiveEspnMatchupScores(week: number): Promise<Map<string, string>> {
-  const rows = await getLiveEspnMatchupScoresCached(week)
-  return new Map(Object.entries(rows))
+  try {
+    const data = await fetchEspnWeekPayload(week)
+    return new Map(Object.entries(buildScoreMap(data, week)))
+  } catch (error) {
+    console.error(`espn-live week ${week} failed:`, error)
+    return new Map()
+  }
+}
+
+export async function isEspnLiveConfigured(): Promise<boolean> {
+  return leagueConfig() != null && espnCookieHeader() != undefined
 }

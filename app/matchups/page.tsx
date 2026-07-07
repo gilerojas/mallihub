@@ -10,8 +10,10 @@ import {
   scoreFromWinnerPerspective,
   winnerPerspectiveFromHomeFirst,
 } from '@/lib/matchupScore'
-import { getLiveEspnMatchupScores } from '@/lib/server/espn-live'
+import { getLiveEspnMatchupScores, isEspnLiveConfigured } from '@/lib/server/espn-live'
 import WeekSelector from '@/components/WeekSelector'
+
+export const dynamic = 'force-dynamic'
 
 function formatCategoryValue(category: string, value: number | string): string | number {
   if (typeof value !== 'number') return value
@@ -51,7 +53,11 @@ export default async function MatchupsPage({
   ])
 
   const selectedWeek = Number.isFinite(fromParam) ? fromParam : meta?.week ?? 1
-  const liveEspnScores = await getLiveEspnMatchupScores(selectedWeek)
+  const [liveEspnScores, espnLiveConfigured] = await Promise.all([
+    getLiveEspnMatchupScores(selectedWeek),
+    isEspnLiveConfigured(),
+  ])
+  const espnLiveActive = espnLiveConfigured && liveEspnScores.size > 0
 
   const weekMatchups = snapshotMatchups.filter((matchup) => matchup.week === selectedWeek)
 
@@ -162,6 +168,21 @@ export default async function MatchupsPage({
                 {headlineSource === 'espn' && (
                   <p className="mt-1 text-[10px] font-black uppercase tracking-wider text-accent-orange">
                     ESPN Official
+                  </p>
+                )}
+                {headlineSource !== 'espn' && espnLiveConfigured && !isTBD && (
+                  <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-text-secondary">
+                    Snapshot export
+                  </p>
+                )}
+                {!espnLiveConfigured && (
+                  <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-text-secondary">
+                    ESPN live not configured
+                  </p>
+                )}
+                {espnLiveConfigured && !espnLiveActive && !isTBD && (
+                  <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-accent-orange/80">
+                    ESPN live unavailable — check ESPN_S2 / ESPN_SWID on Vercel
                   </p>
                 )}
                 {espnDisplay && snapshotDisplay !== espnDisplay && !isTBD && (
