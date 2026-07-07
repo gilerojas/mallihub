@@ -527,12 +527,12 @@ function activeRowsThroughDate<T extends { date: string; espn_id: string | numbe
 }
 
 const getDashboardInsightsCached = unstable_cache(
-  async (): Promise<DashboardInsights | null> => {
+  async (selectedWeek?: number): Promise<DashboardInsights | null> => {
     const snapshot = await getLatestWebSnapshot()
     if (!snapshot) return null
 
     const { meta, matchups, teams, standings } = snapshot.payload
-    const activeWeek = getCurrentMatchupWeek(meta.week)
+    const activeWeek = selectedWeek ?? getCurrentMatchupWeek(meta.week)
     const bounds = MATCHUP_ISO_BOUNDS[activeWeek]
     if (!bounds) return null
 
@@ -615,10 +615,10 @@ const getDashboardInsightsCached = unstable_cache(
       categoryCharts: buildWeeklyCategoryCharts(latestAggregates, teams, standings),
     }
   },
-  ['dashboard-insights-v3-category-charts', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
+  ['dashboard-insights-v4-selected-week', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
   { revalidate: 300, tags: [WAREHOUSE_CACHE_TAG] },
 )
 
-export async function getDashboardInsights(): Promise<DashboardInsights | null> {
-  return getDashboardInsightsCached()
+export async function getDashboardInsights(selectedWeek?: number): Promise<DashboardInsights | null> {
+  return getDashboardInsightsCached(selectedWeek)
 }

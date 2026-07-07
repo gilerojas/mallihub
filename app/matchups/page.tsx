@@ -2,7 +2,7 @@ import { Suspense } from 'react'
 import {
   getLeagueMeta,
   getMatchupWeeksSorted,
-  getMatchupsForWeek,
+  getSnapshotMatchups,
   getTeams,
 } from '@/lib/server/league'
 import { getMatchupWeekPhase } from '@/lib/matchupDates'
@@ -37,16 +37,17 @@ export default async function MatchupsPage({
 }: {
   searchParams: { [key: string]: string | string[] | undefined }
 }) {
-   const [meta, teams, availableWeeks] = await Promise.all([
+  const [meta, teams, availableWeeks, snapshotMatchups] = await Promise.all([
     getLeagueMeta(),
     getTeams(),
     getMatchupWeeksSorted(),
+    getSnapshotMatchups(),
   ])
 
   const fromParam = searchParams.week ? parseInt(searchParams.week as string, 10) : NaN
   const selectedWeek = Number.isFinite(fromParam) ? fromParam : meta?.week ?? 1
 
-  const weekMatchups = await getMatchupsForWeek(selectedWeek)
+  const weekMatchups = snapshotMatchups.filter((matchup) => matchup.week === selectedWeek)
 
   return (
     <div className="space-y-6">
@@ -68,8 +69,7 @@ export default async function MatchupsPage({
             <strong className="text-text-primary">Note:</strong> Headline W-L-T comes from ESPN via{' '}
             <code className="bg-page-bg px-1 rounded font-mono">export-web</code> → Drive{' '}
             <code className="bg-page-bg px-1 rounded font-mono">web_data.json</code> → Supabase. Category
-            cells sum Drive <code className="bg-page-bg px-1 rounded font-mono">daily_stats</code> (same pipeline
-            as GitHub daily extract).
+            cells are the same ESPN/export snapshot values for the selected week.
           </p>
         </div>
       )}

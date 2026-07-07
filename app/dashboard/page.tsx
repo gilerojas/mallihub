@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { Suspense } from 'react'
 import Link from 'next/link'
 
 import {
@@ -7,10 +7,12 @@ import {
   type TeamWeeklyForm,
   type WeeklyCategoryChart,
 } from '@/lib/server/dashboard-insights'
-import { getLeagueMeta, getSnapshotMatchups, getStandings, getTeams } from '@/lib/server/league'
+import { getCurrentMatchupWeek } from '@/lib/matchupDates'
+import { getLeagueMeta, getMatchupWeeksSorted, getSnapshotMatchups, getStandings, getTeams } from '@/lib/server/league'
 import { getTopPerformers } from '@/lib/server/leaderboards'
 import { computeStreaksFromMatchups, pickHottestWinStreak } from '@/lib/server/streaks'
 import { getLatestSnapshotDiagnostics } from '@/lib/server/web-data'
+import WeekSelector from '@/components/WeekSelector'
 
 function formatPct(value: number): string {
   return `${Math.round(value * 100)}%`
@@ -236,16 +238,47 @@ function WeeklyCategoryChartCard({ chart }: { chart: WeeklyCategoryChart }) {
   )
 }
 
-export default async function DashboardPage() {
-  const [standings, meta, teams, snapshotMatchups, insights] = await Promise.all([
+function CollapsibleSection({
+  title,
+  aside,
+  children,
+}: {
+  title: string
+  aside?: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <details open className="group">
+      <summary className="mb-3 flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-1 py-2 transition-colors hover:bg-card-bg-alt [&::-webkit-details-marker]:hidden">
+        <div className="flex items-center gap-2">
+          <span className="material-symbols-outlined text-lg text-text-secondary transition-transform group-open:rotate-90">chevron_right</span>
+          <h2 className="m-0 text-xl font-black tracking-tight text-text-primary md:text-2xl">{title}</h2>
+        </div>
+        {aside}
+      </summary>
+      <div>{children}</div>
+    </details>
+  )
+}
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: { [key: string]: string | string[] | undefined }
+}) {
+  const [standings, meta, teams, snapshotMatchups, availableWeeks] = await Promise.all([
     getStandings(),
     getLeagueMeta(),
     getTeams(),
     getSnapshotMatchups(),
-    getDashboardInsights(),
+    getMatchupWeeksSorted(),
   ])
-  const activeWeek = insights?.week ?? meta?.week ?? 1
-  const topPerformers = meta ? await getTopPerformers(activeWeek) : null
+  const fromParam = searchParams.week ? parseInt(searchParams.week as string, 10) : NaN
+  const defaultWeek = meta ? getCurrentMatchupWeek(meta.week) : availableWeeks[availableWeeks.length - 1] ?? 1
+  const selectedWeek = Number.isFinite(fromParam) ? fromParam : defaultWeek
+  const insights = await getDashboardInsights(selectedWeek)
+  const displayWeek = insights?.week ?? selectedWeek
+  const topPerformers = meta ? await getTopPerformers(displayWeek) : null
   
   const PLAYOFF_SPOTS = 7
 
@@ -275,7 +308,7 @@ export default async function DashboardPage() {
     )
   }
 
-  const streaks = computeStreaksFromMatchups(snapshotMatchups, activeWeek)
+  const streaks = computeStreaksFromMatchups(snapshotMatchups, displayWeek)
   const hottest = pickHottestWinStreak(standings, streaks)
   const hasHotStreak = hottest !== null
   
@@ -289,7 +322,7 @@ export default async function DashboardPage() {
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
           <span className="text-label-caps uppercase tracking-wider text-text-secondary mb-1 block">Current Period</span>
-          <h1 className="mb-0 text-4xl font-black tracking-tight text-text-primary">Week {activeWeek}</h1>
+          <h1 className="mb-0 text-4xl font-black tracking-tight text-text-primary">Week {displayWeek}</h1>
           <p className="mt-2 text-sm font-semibold text-text-secondary">
             {insights?.weekLabel ?? 'Live matchup'} - Updated {new Date(meta.last_updated).toLocaleString()}
           </p>
@@ -305,55 +338,49 @@ export default async function DashboardPage() {
         )}
       </div>
 
+      {availableWeeks.length > 0 && (
+        <div className="flex justify-center">
+          <Suspense fallback={<div className="text-sm font-bold text-text-secondary">Loading week selector...</div>}>
+            <WeekSelector currentWeek={displayWeek} availableWeeks={availableWeeks} />
+          </Suspense>
+        </div>
+      )}
+
       {insights && insights.marketMatchups.length > 0 && (
-        <section>
-          <div className="mb-3 flex items-end justify-between gap-3 px-1">
-            <div>
-              <h2 className="m-0 text-label-caps uppercase tracking-wider text-text-secondary">Matchup Probability</h2>
-            </div>
-          </div>
+        <CollapsibleSection title="Matchup Probability">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {insights.marketMatchups.map((market) => (
               <ProbabilityCard key={`${market.homeTeam}-${market.awayTeam}`} market={market} />
             ))}
           </div>
-        </section>
+        </CollapsibleSection>
       )}
 
       {insights && insights.weeklyForm.length > 0 && (
-        <section>
-          <div className="mb-3 flex items-end justify-between gap-3 px-1">
-            <div>
-              <h2 className="m-0 text-label-caps uppercase tracking-wider text-text-secondary">Weekly Form Board</h2>
-            </div>
-          </div>
+        <CollapsibleSection title="Weekly Form Board">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {insights.weeklyForm.slice(0, 9).map((form) => (
               <TeamFormCard key={form.team} form={form} />
             ))}
           </div>
-        </section>
+        </CollapsibleSection>
       )}
 
       {insights && insights.categoryCharts.length > 0 && (
-        <section>
-          <div className="mb-3 flex items-end justify-between gap-3 px-1">
-            <div>
-              <h2 className="m-0 text-label-caps uppercase tracking-wider text-text-secondary">Weekly Category Graphs</h2>
-            </div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-accent-orange">Carousel style</span>
-          </div>
+        <CollapsibleSection
+          title="Weekly Category Graphs"
+          aside={<span className="text-[10px] font-bold uppercase tracking-wider text-accent-orange">Carousel style</span>}
+        >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {insights.categoryCharts.map((chart) => (
               <WeeklyCategoryChartCard key={chart.category} chart={chart} />
             ))}
           </div>
-        </section>
+        </CollapsibleSection>
       )}
 
       {/* Highlights Bento */}
-      <section>
-        <h2 className="text-label-caps uppercase tracking-wider text-text-secondary mb-3 px-1">League Highlights</h2>
+      <CollapsibleSection title="League Highlights">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Top Batter */}
           <div className="card-highlight group">
@@ -411,15 +438,13 @@ export default async function DashboardPage() {
             </div>
           </div>
         </div>
-      </section>
+      </CollapsibleSection>
 
       {/* Standings */}
-      <section>
-        <div className="flex items-center justify-between mb-3 px-1">
-          <h2 className="text-label-caps uppercase tracking-wider text-text-secondary m-0">League Standings</h2>
-          <span className="text-[10px] font-bold text-accent-orange bg-accent-orange/10 px-2 py-1 rounded">Top {PLAYOFF_SPOTS} Qualify</span>
-        </div>
-        
+      <CollapsibleSection
+        title="League Standings"
+        aside={<span className="text-[10px] font-bold text-accent-orange bg-accent-orange/10 px-2 py-1 rounded">Top {PLAYOFF_SPOTS} Qualify</span>}
+      >
         <div className="card p-0 overflow-hidden border border-border-warm">
           <div className="overflow-x-auto hide-scrollbar">
             <table className="data-table">
@@ -480,7 +505,7 @@ export default async function DashboardPage() {
             </table>
           </div>
         </div>
-      </section>
+      </CollapsibleSection>
     </div>
   )
 }
