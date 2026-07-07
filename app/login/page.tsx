@@ -14,10 +14,10 @@ export default function LoginPage() {
     e.preventDefault()
     setIsLoading(true)
     setError('')
-    
+
     const formData = new FormData(e.currentTarget)
     const result = await loginAction(formData)
-    
+
     if (result.success) {
       router.push('/dashboard')
     } else {
@@ -29,39 +29,43 @@ export default function LoginPage() {
   return (
     <div className="auth-container">
       <div className="auth-card">
-        <div className="auth-card-brand">
+        <div className="mb-7 flex flex-col items-center gap-4">
           <Image
-            src="/logos/mallitalytics-horizontal.png"
-            alt="Mallitalytics"
-            width={320}
-            height={213}
-            className="mx-auto h-auto w-full"
+            src="/logos/mallitalytics-mark.png"
+            alt=""
+            width={96}
+            height={90}
+            className="h-[72px] w-auto"
             priority
           />
+          <div>
+            <h1 className="text-3xl font-black tracking-tight text-text-primary">
+              Malli<span className="text-accent-orange">Hub</span>
+            </h1>
+            <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.22em] text-text-secondary">
+              by Mallitalytics
+            </p>
+          </div>
         </div>
-        <div className="auth-card-body">
-          <h1 className="mb-2 text-3xl font-black tracking-tight text-text-primary">
-            Malli<span className="text-accent-orange">Hub</span>
-          </h1>
-          <p className="mb-6 text-sm leading-relaxed text-text-secondary">
-            FantasyXII league hub by Mallitalytics. Enter your password below to open standings, matchups, and rosters.
-          </p>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <input
-              type="password"
-              name="password"
-              placeholder="League Password"
-              className="auth-input"
-              required
-            />
-            <button type="submit" className="auth-button" disabled={isLoading}>
-              {isLoading ? 'Accessing...' : 'Enter Hub'}
-            </button>
+        <p className="mb-6 text-sm leading-relaxed text-text-secondary">
+          FantasyXII league hub. Enter your password to open standings, matchups, and rosters.
+        </p>
 
-            {error && <p className="mt-2 text-sm font-semibold text-accent-red">{error}</p>}
-          </form>
-        </div>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <input
+            type="password"
+            name="password"
+            placeholder="League Password"
+            className="auth-input"
+            required
+          />
+          <button type="submit" className="auth-button" disabled={isLoading}>
+            {isLoading ? 'Accessing...' : 'Enter Hub'}
+          </button>
+
+          {error && <p className="mt-2 text-sm font-semibold text-accent-red">{error}</p>}
+        </form>
       </div>
     </div>
   )

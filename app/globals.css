@@ -50,14 +50,8 @@
     @apply -my-6 flex min-h-[calc(100dvh-3rem)] flex-col items-center justify-center px-4 py-10;
   }
   .auth-card {
-    @apply w-full max-w-sm overflow-hidden rounded-xl border border-border-warm/80 text-center;
-    box-shadow: 0 16px 40px rgba(44, 62, 80, 0.10);
-  }
-  .auth-card-brand {
-    @apply bg-page-bg px-7 pb-5 pt-7;
-  }
-  .auth-card-body {
-    @apply bg-card-bg-alt px-7 pb-8 pt-6;
+    @apply w-full max-w-sm rounded-2xl border border-border-warm/80 bg-white p-8 text-center;
+    box-shadow: 0 20px 50px rgba(44, 62, 80, 0.08);
   }
   .auth-input {
     @apply w-full px-4 py-3 rounded-lg border border-border-warm bg-white text-base outline-none transition-all;
