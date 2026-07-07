@@ -42,6 +42,19 @@ function malliscoreOptionsForWeek(week: number): MalliscoreOptions {
   }
 }
 
+const seasonMalliscoreOptions: MalliscoreOptions = {
+  minPa: MIN_BATTER_PA_MALLISCORE,
+  minIpOuts: MIN_PITCHER_IP_OUTS_MALLISCORE,
+}
+
+function seasonWindowBounds(throughWeek: number): { start: string; end: string } | null {
+  const seasonStart = MATCHUP_ISO_BOUNDS[1]?.start
+  const weekBounds = MATCHUP_ISO_BOUNDS[throughWeek]
+  if (!seasonStart || !weekBounds) return null
+  const window = effectiveWindowBounds(weekBounds)
+  return { start: seasonStart, end: window.end }
+}
+
 function emptyTopPerformersWeek(): TopPerformersWeek {
   return {
     batters: { h: [], r: [], hr: [], tb: [], rbi: [], sb: [], ops: [], malliscore: [] },
@@ -802,4 +815,51 @@ const getTopPerformersCached = unstable_cache(
 
 export async function getTopPerformers(week: number = 1): Promise<TopPerformersWeek> {
   return getTopPerformersCached(week)
+}
+
+const getSeasonTopPerformersCached = unstable_cache(
+  async (throughWeek: number): Promise<TopPerformersWeek> => {
+    const window = seasonWindowBounds(throughWeek)
+    if (!window) return emptyTopPerformersWeek()
+
+    const [rpcData, batting, pitching] = await Promise.all([
+      fetchTopPerformersFromRpc(window.start, window.end),
+      fetchWindowRows<BattingStatRow>(
+        'batting_stats',
+        BATTING_COLUMNS,
+        window.start,
+        window.end,
+      ),
+      fetchWindowRows<PitchingStatRow>(
+        'pitching_stats',
+        PITCHING_COLUMNS,
+        window.start,
+        window.end,
+      ),
+    ])
+
+    const finalize = (data: TopPerformersWeek) =>
+      enrichTopPerformersMlbTeams(data, batting, pitching)
+
+    if (rpcData) {
+      const enriched = enrichPitchersMalliscore(
+        enrichBattersMalliscore(rpcData, batting, seasonMalliscoreOptions),
+        pitching,
+        seasonMalliscoreOptions,
+      )
+      return finalize(enriched)
+    }
+
+    if (batting.length === 0 && pitching.length === 0) {
+      return finalize(emptyTopPerformersWeek())
+    }
+
+    return finalize(aggregateTopPerformers(batting, pitching, seasonMalliscoreOptions))
+  },
+  ['top-performers-season'],
+  { revalidate: 300, tags: [WAREHOUSE_CACHE_TAG] },
+)
+
+export async function getSeasonTopPerformers(throughWeek: number): Promise<TopPerformersWeek> {
+  return getSeasonTopPerformersCached(throughWeek)
 }

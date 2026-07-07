@@ -8,7 +8,7 @@ export type {
   WarehouseFreshnessDisplay,
   WebDataPayload,
 } from '@/lib/server/contracts'
-export { getTopPerformers } from '@/lib/server/leaderboards'
+export { getSeasonTopPerformers, getTopPerformers } from '@/lib/server/leaderboards'
 export {
   getLeagueMeta,
   getMatchupWeeksSorted,

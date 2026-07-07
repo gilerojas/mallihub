@@ -9,7 +9,7 @@ import {
 } from '@/lib/server/dashboard-insights'
 import { getCurrentMatchupWeek, isMatchupWeekOngoing } from '@/lib/matchupDates'
 import { getLeagueMeta, getMatchupWeeksSorted, getSnapshotMatchups, getStandings, getTeams } from '@/lib/server/league'
-import { getTopPerformers } from '@/lib/server/leaderboards'
+import { getSeasonTopPerformers, getTopPerformers } from '@/lib/server/leaderboards'
 import { computeStreaksFromMatchups, pickHottestWinStreak } from '@/lib/server/streaks'
 import { getLatestSnapshotDiagnostics } from '@/lib/server/web-data'
 import { winnerPerspectiveScore } from '@/lib/matchupScore'
@@ -328,15 +328,12 @@ function mvpAwardCopy(
 
 function highlightMvpCopy(
   role: 'batter' | 'pitcher',
-  isOngoing: boolean,
-  completedDays: number | undefined,
+  throughWeek: number,
 ): { title: string; subtitle: string } {
-  const base = role === 'batter' ? 'Top Batter' : 'Top Pitcher'
+  const base = role === 'batter' ? 'Season Top Batter' : 'Season Top Pitcher'
   return {
-    title: isOngoing ? `${base} · So Far` : base,
-    subtitle: isOngoing && completedDays
-      ? `Performance Score · Day ${completedDays}`
-      : 'Performance Score',
+    title: base,
+    subtitle: throughWeek > 1 ? `Performance Score · Weeks 1–${throughWeek}` : 'Performance Score · Week 1',
   }
 }
 
@@ -407,6 +404,7 @@ export default async function DashboardPage({
   const insights = await getDashboardInsights(selectedWeek)
   const displayWeek = insights?.week ?? selectedWeek
   const topPerformers = meta ? await getTopPerformers(displayWeek) : null
+  const seasonTopPerformers = meta ? await getSeasonTopPerformers(meta.week) : null
   
   const PLAYOFF_SPOTS = 7
 
@@ -442,12 +440,14 @@ export default async function DashboardPage({
   
   const topBatter = topPerformers?.batters?.malliscore?.[0]
   const topPitcher = topPerformers?.pitchers?.malliscore?.[0]
+  const seasonTopBatter = seasonTopPerformers?.batters?.malliscore?.[0]
+  const seasonTopPitcher = seasonTopPerformers?.pitchers?.malliscore?.[0]
   const isOngoingWeek = isMatchupWeekOngoing(displayWeek)
   const completedDays = insights?.completedDays
   const batterAward = mvpAwardCopy('batter', isOngoingWeek, topBatter, completedDays)
   const pitcherAward = mvpAwardCopy('pitcher', isOngoingWeek, topPitcher, completedDays)
-  const batterHighlight = highlightMvpCopy('batter', isOngoingWeek, completedDays)
-  const pitcherHighlight = highlightMvpCopy('pitcher', isOngoingWeek, completedDays)
+  const batterHighlight = highlightMvpCopy('batter', meta.week)
+  const pitcherHighlight = highlightMvpCopy('pitcher', meta.week)
   const categoryKing = insights?.teamLeaderboard?.find((row) => row.categoriesLed > 0)
   const categoryLeaderText = categoryKing
     ? `${categoryKing.abbrev} led ${categoryKing.categoriesLed} categories`
@@ -494,13 +494,13 @@ export default async function DashboardPage({
               <div>
                 <p className="text-[10px] font-black uppercase tracking-wider text-text-secondary mb-1">{batterHighlight.title}</p>
                 <p className="text-[9px] font-bold uppercase tracking-wider text-text-secondary/80 mb-0.5">{batterHighlight.subtitle}</p>
-                <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-1">{topBatter?.name || 'N/A'}</h3>
+                <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-1">{seasonTopBatter?.name || 'N/A'}</h3>
               </div>
               <div className="flex items-baseline justify-between mt-auto">
                 <span className="text-4xl font-black text-text-primary tracking-tight">
-                  {topBatter != null ? topBatter.value.toFixed(2) : 'N/A'}
+                  {seasonTopBatter != null ? seasonTopBatter.value.toFixed(2) : 'N/A'}
                 </span>
-                <span className="text-xs font-bold text-text-secondary">{topBatter?.team || ''}</span>
+                <span className="text-xs font-bold text-text-secondary">{seasonTopBatter?.team || ''}</span>
               </div>
             </div>
           </div>
@@ -530,13 +530,13 @@ export default async function DashboardPage({
               <div>
                 <p className="text-[10px] font-black uppercase tracking-wider text-text-secondary mb-1">{pitcherHighlight.title}</p>
                 <p className="text-[9px] font-bold uppercase tracking-wider text-text-secondary/80 mb-0.5">{pitcherHighlight.subtitle}</p>
-                <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-1">{topPitcher?.name || 'N/A'}</h3>
+                <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-1">{seasonTopPitcher?.name || 'N/A'}</h3>
               </div>
               <div className="flex items-baseline justify-between mt-auto">
                 <span className="text-4xl font-black text-text-primary tracking-tight">
-                  {topPitcher != null ? topPitcher.value.toFixed(2) : 'N/A'}
+                  {seasonTopPitcher != null ? seasonTopPitcher.value.toFixed(2) : 'N/A'}
                 </span>
-                <span className="text-xs font-bold text-text-secondary">{topPitcher?.team || ''}</span>
+                <span className="text-xs font-bold text-text-secondary">{seasonTopPitcher?.team || ''}</span>
               </div>
             </div>
           </div>
