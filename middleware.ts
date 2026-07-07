@@ -13,8 +13,14 @@ function withSecurityHeaders(response: NextResponse) {
 }
 
 export function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl
+
+  if (pathname.startsWith('/logos/')) {
+    return withSecurityHeaders(NextResponse.next())
+  }
+
   const isAuth = request.cookies.has('mallihub_auth')
-  const isLoginPage = request.nextUrl.pathname === '/login'
+  const isLoginPage = pathname === '/login'
 
   if (!isAuth && !isLoginPage) {
     return withSecurityHeaders(
@@ -39,6 +45,6 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|icon).*)',
+    '/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|icon|logos).*)',
   ],
 }
