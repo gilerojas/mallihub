@@ -29,35 +29,39 @@ export default function LoginPage() {
   return (
     <div className="auth-container">
       <div className="auth-card">
-        <div className="mx-auto mb-5 flex h-28 w-full max-w-[260px] items-center justify-center overflow-hidden rounded-lg border border-border-warm bg-white shadow-sm">
+        <div className="auth-card-brand">
           <Image
             src="/logos/mallitalytics-horizontal.png"
             alt="Mallitalytics"
-            width={260}
-            height={173}
-            className="h-full w-full object-contain"
+            width={320}
+            height={213}
+            className="mx-auto h-auto w-full"
             priority
           />
         </div>
-        <h1 className="text-4xl font-black text-text-primary tracking-tight mb-2">Malli<span className="text-accent-orange">Hub</span></h1>
-        <p className="text-text-secondary mb-8 text-sm">
-          FantasyXII league hub by Mallitalytics. Enter your password below to open standings, matchups, and rosters.
-        </p>
-        
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <input 
-            type="password" 
-            name="password" 
-            placeholder="League Password"
-            className="auth-input"
-            required 
-          />
-          <button type="submit" className="auth-button" disabled={isLoading}>
-            {isLoading ? 'Accessing...' : 'Enter Hub'}
-          </button>
-          
-          {error && <p className="text-accent-red text-sm font-semibold mt-2">{error}</p>}
-        </form>
+        <div className="auth-card-body">
+          <h1 className="mb-2 text-3xl font-black tracking-tight text-text-primary">
+            Malli<span className="text-accent-orange">Hub</span>
+          </h1>
+          <p className="mb-6 text-sm leading-relaxed text-text-secondary">
+            FantasyXII league hub by Mallitalytics. Enter your password below to open standings, matchups, and rosters.
+          </p>
+
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <input
+              type="password"
+              name="password"
+              placeholder="League Password"
+              className="auth-input"
+              required
+            />
+            <button type="submit" className="auth-button" disabled={isLoading}>
+              {isLoading ? 'Accessing...' : 'Enter Hub'}
+            </button>
+
+            {error && <p className="mt-2 text-sm font-semibold text-accent-red">{error}</p>}
+          </form>
+        </div>
       </div>
     </div>
   )
