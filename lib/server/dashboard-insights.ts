@@ -23,6 +23,7 @@ import {
   WAREHOUSE_CACHE_TAG,
 } from '@/lib/server/contracts'
 import { getServerSupabase } from '@/lib/server/supabase'
+import { getLiveEspnMatchupScores } from '@/lib/server/espn-live'
 import { getLatestWebSnapshot } from '@/lib/server/web-data'
 
 const BATTING_COLUMNS = 'date,espn_id,team_id,team_abbrev,team_name,h,r,hr,tb,rbi,sb,ab,bb'
@@ -448,8 +449,14 @@ function scoreAtPoint(
 function scoreFromEspnMatchup(
   matchup: Matchup,
 ): { homeWins: number; awayWins: number; ties: number; score: string } | null {
-  if (!matchup.score || matchup.score === 'TBD' || matchup.score === '0-0-0') return null
-  const parts = matchup.score.split('-').map((part) => Number(part))
+  return parseHeadlineScore(matchup.score)
+}
+
+function parseHeadlineScore(
+  score: string | null | undefined,
+): { homeWins: number; awayWins: number; ties: number; score: string } | null {
+  if (!score || score === 'TBD' || score === '0-0-0') return null
+  const parts = score.split('-').map((part) => Number(part))
   if (parts.length < 2 || parts.some((part) => !Number.isFinite(part))) return null
   const [homeWins, awayWins] = parts
   const ties = parts[2] ?? Math.max(0, CATEGORY_COUNT - homeWins - awayWins)
@@ -628,8 +635,12 @@ const getDashboardInsightsCached = unstable_cache(
     const latestAggregates = aggregateTeamStats(latestActiveBatting, latestActivePitching, teams)
     const categoryCharts = buildWeeklyCategoryCharts(latestAggregates, teams, standings)
     const currentMatchups = matchups.filter((matchup) => matchup.week === activeWeek)
+    const liveEspnScores = await getLiveEspnMatchupScores(activeWeek)
     const marketMatchups = currentMatchups.map((matchup) => {
       const priorHomeProb = standingPrior(matchup.home_team, matchup.away_team, standings)
+      const liveHeadlineScore =
+        parseHeadlineScore(liveEspnScores.get(`${matchup.home_team}|${matchup.away_team}`)) ??
+        scoreFromEspnMatchup(matchup)
       let previousHomeProb = priorHomeProb
       const points = visibleDates.map((date, index) => {
         if (index === 0) {
@@ -651,7 +662,9 @@ const getDashboardInsightsCached = unstable_cache(
         const activeBatting = activeRowsThroughDate(battingRows, activeSet, statDate)
         const activePitching = activeRowsThroughDate(pitchingRows, activeSet, statDate)
         const aggregates = aggregateTeamStats(activeBatting, activePitching, teams)
-        const espnScore = isLatestPoint ? scoreFromEspnMatchup(matchup) : null
+        const espnScore = isLatestPoint
+          ? liveHeadlineScore ?? scoreFromEspnMatchup(matchup)
+          : null
         const score = espnScore ?? scoreAtPoint(matchup, aggregates)
         const hasNewStats =
           espnScore != null ||
@@ -693,7 +706,10 @@ const getDashboardInsightsCached = unstable_cache(
         awayAbbrev: awayLabel.abbrev,
         priorHomeProb,
         latestHomeProb: latest.homeProb,
-        latestScore: latest.score,
+        latestScore:
+          liveHeadlineScore?.score ??
+          scoreFromEspnMatchup(matchup)?.score ??
+          latest.score,
         projectedWinner: latest.homeProb >= 0.5 ? homeLabel.abbrev : awayLabel.abbrev,
         totalDays: allDates.length,
         points,
@@ -712,7 +728,7 @@ const getDashboardInsightsCached = unstable_cache(
       teamLeaderboard: buildWeeklyTeamLeaderboard(categoryCharts, teams, standings),
     }
   },
-  ['dashboard-insights-v7-espn-live-score', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
+  ['dashboard-insights-v8-espn-api-live-score', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
   { revalidate: 300, tags: [WAREHOUSE_CACHE_TAG] },
 )
 
