@@ -113,6 +113,16 @@ export type WeeklyCategoryChart = {
   }>
 }
 
+export type WeeklyTeamLeaderboardRow = {
+  team: string
+  name: string
+  abbrev: string
+  score: number
+  categoriesLed: number
+  topThree: number
+  bestCategories: MatchupCategoryKey[]
+}
+
 export type DashboardInsights = {
   week: number
   weekLabel: string
@@ -122,6 +132,7 @@ export type DashboardInsights = {
   weeklyForm: TeamWeeklyForm[]
   marketMatchups: MatchupMarket[]
   categoryCharts: WeeklyCategoryChart[]
+  teamLeaderboard: WeeklyTeamLeaderboardRow[]
 }
 
 function normalizeKey(value: string | null | undefined): string {
@@ -367,6 +378,44 @@ function buildWeeklyCategoryCharts(
   })
 }
 
+function buildWeeklyTeamLeaderboard(
+  charts: WeeklyCategoryChart[],
+  teams: Record<string, TeamInfo>,
+  standings: TeamStanding[],
+): WeeklyTeamLeaderboardRow[] {
+  const rows = new Map<string, WeeklyTeamLeaderboardRow>()
+
+  for (const standing of standings) {
+    const label = teamLabel(standing.team, teams)
+    rows.set(standing.team, {
+      team: standing.team,
+      name: label.name,
+      abbrev: label.abbrev,
+      score: 0,
+      categoriesLed: 0,
+      topThree: 0,
+      bestCategories: [],
+    })
+  }
+
+  for (const chart of charts) {
+    chart.values.forEach((value, index) => {
+      const row = rows.get(value.team)
+      if (!row) return
+      row.score += Math.max(1, chart.values.length - index)
+      if (index === 0) {
+        row.categoriesLed += 1
+        row.bestCategories.push(chart.category)
+      }
+      if (index < 3) row.topThree += 1
+    })
+  }
+
+  return Array.from(rows.values())
+    .map((row) => ({ ...row, score: round(row.score, 1) }))
+    .sort((a, b) => b.score - a.score || b.categoriesLed - a.categoriesLed || b.topThree - a.topThree)
+}
+
 function scoreAtPoint(
   matchup: Matchup,
   aggregates: Map<string, { aggregate: WeeklyTeamAggregate; ipOuts: number }>,
@@ -557,6 +606,7 @@ const getDashboardInsightsCached = unstable_cache(
     const latestActiveBatting = activeRowsThroughDate(battingRows, activeSet, asOfDate)
     const latestActivePitching = activeRowsThroughDate(pitchingRows, activeSet, asOfDate)
     const latestAggregates = aggregateTeamStats(latestActiveBatting, latestActivePitching, teams)
+    const categoryCharts = buildWeeklyCategoryCharts(latestAggregates, teams, standings)
     const currentMatchups = matchups.filter((matchup) => matchup.week === activeWeek)
     const marketMatchups = currentMatchups.map((matchup) => {
       const priorHomeProb = standingPrior(matchup.home_team, matchup.away_team, standings)
@@ -612,10 +662,11 @@ const getDashboardInsightsCached = unstable_cache(
       completedDays: visibleDates.length,
       weeklyForm: buildWeeklyForm(matchups, teams, standings, activeWeek),
       marketMatchups,
-      categoryCharts: buildWeeklyCategoryCharts(latestAggregates, teams, standings),
+      categoryCharts,
+      teamLeaderboard: buildWeeklyTeamLeaderboard(categoryCharts, teams, standings),
     }
   },
-  ['dashboard-insights-v4-selected-week', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
+  ['dashboard-insights-v5-team-leaderboard', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'],
   { revalidate: 300, tags: [WAREHOUSE_CACHE_TAG] },
 )
 

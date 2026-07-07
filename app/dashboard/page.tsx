@@ -6,6 +6,7 @@ import {
   type MatchupMarket,
   type TeamWeeklyForm,
   type WeeklyCategoryChart,
+  type WeeklyTeamLeaderboardRow,
 } from '@/lib/server/dashboard-insights'
 import { getCurrentMatchupWeek } from '@/lib/matchupDates'
 import { getLeagueMeta, getMatchupWeeksSorted, getSnapshotMatchups, getStandings, getTeams } from '@/lib/server/league'
@@ -238,6 +239,77 @@ function WeeklyCategoryChartCard({ chart }: { chart: WeeklyCategoryChart }) {
   )
 }
 
+function TeamLeaderboardCard({ rows }: { rows: WeeklyTeamLeaderboardRow[] }) {
+  const topRows = rows.slice(0, 8)
+
+  return (
+    <article className="card p-0 overflow-hidden">
+      <div className="border-b border-border-warm bg-card-bg-alt px-4 py-3">
+        <p className="text-[10px] font-black uppercase tracking-wider text-text-secondary">Cumulative Team Stats</p>
+        <h3 className="mt-1 text-lg font-black text-text-primary">Weekly Team Leaderboard</h3>
+      </div>
+      <div className="overflow-x-auto hide-scrollbar">
+        <table className="data-table">
+          <thead>
+            <tr className="bg-card-bg-alt">
+              <th className="text-center w-12 !px-2">RK</th>
+              <th className="min-w-[150px]">TEAM</th>
+              <th className="text-center">SCORE</th>
+              <th className="text-center">1ST</th>
+              <th className="text-center">TOP 3</th>
+              <th className="min-w-[120px]">BEST CATS</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border-warm/50 bg-card-bg-alt">
+            {topRows.map((row, index) => (
+              <tr key={row.team}>
+                <td className="text-center !px-2">
+                  <span className={`rank-pill ${index === 0 ? 'rank-pill-first' : index < 3 ? 'rank-pill-playoff' : 'rank-pill-default'}`}>
+                    {index + 1}
+                  </span>
+                </td>
+                <td>
+                  <div className="font-bold text-text-primary">{row.name}</div>
+                  <div className="text-[10px] font-bold text-text-secondary">{row.abbrev}</div>
+                </td>
+                <td className="text-center font-mono font-black text-text-primary">{row.score}</td>
+                <td className="text-center font-mono font-black text-accent-green">{row.categoriesLed}</td>
+                <td className="text-center font-mono font-black text-text-primary">{row.topThree}</td>
+                <td className="text-xs font-bold text-text-secondary">
+                  {row.bestCategories.length > 0 ? row.bestCategories.slice(0, 4).join(', ') : '--'}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </article>
+  )
+}
+
+function AwardCard({
+  label,
+  title,
+  value,
+  meta,
+}: {
+  label: string
+  title: string
+  value: string
+  meta: string
+}) {
+  return (
+    <article className="card-highlight p-4">
+      <p className="text-[10px] font-black uppercase tracking-wider text-text-secondary">{label}</p>
+      <h3 className="mt-2 line-clamp-2 text-xl font-black leading-tight text-text-primary">{title}</h3>
+      <div className="mt-4 flex items-end justify-between gap-3">
+        <span className="font-mono text-3xl font-black tracking-tight text-text-primary">{value}</span>
+        <span className="text-right text-xs font-bold text-text-secondary">{meta}</span>
+      </div>
+    </article>
+  )
+}
+
 function CollapsibleSection({
   title,
   aside,
@@ -315,6 +387,10 @@ export default async function DashboardPage({
   // Get top players if available
   const topBatter = topPerformers?.batters?.malliscore?.[0]
   const topPitcher = topPerformers?.pitchers?.malliscore?.[0]
+  const categoryKing = insights?.teamLeaderboard?.find((row) => row.categoriesLed > 0)
+  const categoryLeaderText = categoryKing
+    ? `${categoryKing.abbrev} led ${categoryKing.categoriesLed} categories`
+    : 'No category leader yet'
 
   return (
     <div className="space-y-8">
@@ -371,6 +447,31 @@ export default async function DashboardPage({
           title="Weekly Category Graphs"
           aside={<span className="text-[10px] font-bold uppercase tracking-wider text-accent-orange">Carousel style</span>}
         >
+          <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+            <AwardCard
+              label="Category King"
+              title={categoryKing?.name ?? 'Waiting for leaders'}
+              value={categoryKing ? String(categoryKing.categoriesLed) : '--'}
+              meta={categoryLeaderText}
+            />
+            <AwardCard
+              label="Week MVP Batter"
+              title={topBatter?.name ?? 'N/A'}
+              value={topBatter != null ? topBatter.value.toFixed(2) : '--'}
+              meta={topBatter?.team ?? 'No batter data'}
+            />
+            <AwardCard
+              label="Week MVP Pitcher"
+              title={topPitcher?.name ?? 'N/A'}
+              value={topPitcher != null ? topPitcher.value.toFixed(2) : '--'}
+              meta={topPitcher?.team ?? 'No pitcher data'}
+            />
+          </div>
+          {insights.teamLeaderboard.length > 0 && (
+            <div className="mb-4">
+              <TeamLeaderboardCard rows={insights.teamLeaderboard} />
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {insights.categoryCharts.map((chart) => (
               <WeeklyCategoryChartCard key={chart.category} chart={chart} />
