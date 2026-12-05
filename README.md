@@ -1,6 +1,8 @@
-## MalliHub
+# MalliHub
 
-MalliHub is the FantasyXII league hub built with Next.js and backed at runtime by Supabase.
+The website for my fantasy baseball league in the 2026 season: standings, weekly matchups, team pages and player leaderboards behind a shared league password. Built with Next.js and Supabase, deployed on Vercel. The data comes from [FantasyXII](https://github.com/gilerojas/fantasyXII), the pipeline that pulls the league from ESPN every day.
+
+**Status:** the season is over. League data files were removed from this repo's history to keep members' information private.
 
 ## Runtime Backend
 
